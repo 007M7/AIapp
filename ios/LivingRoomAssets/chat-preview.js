@@ -66,7 +66,7 @@ overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!cropEditor.hidde
 
 if(native){
  const pendingDiscard=document.createElement('button');pendingDiscard.className='pending-discard';pendingDiscard.textContent='移除未确认消息';pendingDiscard.hidden=true;hint.after(pendingDiscard);pendingDiscard.addEventListener('click',()=>{if(pendingDiscard.dataset.confirm!=='yes'){pendingDiscard.dataset.confirm='yes';pendingDiscard.textContent='确认移除未确认消息';return}nativeSend('dismiss-pending');delete input.dataset.sentValue;pendingDiscard.dataset.confirm='';pendingDiscard.textContent='移除未确认消息'});
- const homeStatus=document.createElement('div');homeStatus.className='pilot-home-status';homeStatus.textContent='连接手办';document.querySelector('.stage').append(homeStatus);
+ const homeStatus=document.querySelector('.pilot-home-status');
  let lastRows='',lastStatus='';
  function addVoice(turn,side,date,bytes,transcript){
   const line=document.createElement('div');line.className='chat-message '+side;const avatar=document.createElement('div');avatar.className=side==='mine'?'chat-self':'chat-face';if(side==='mine')avatar.textContent='我';
@@ -86,7 +86,7 @@ if(native){
   }
   overlay.querySelector('.chat-person strong').textContent=(data.thinking?'对方正在思考…':'小鲸');
   for(const b of feed.querySelectorAll('.live-voice')){const current=data.audioKey===b.dataset.id+':'+b.dataset.side;b.classList.toggle('voice-playing',current&&data.audioState==='playing');b.classList.toggle('voice-paused',current&&data.audioState==='paused');b.setAttribute('aria-label',current?(data.audioState==='playing'?'暂停语音':data.audioState==='paused'?'继续播放语音':'正在加载语音'):(Number(b.dataset.bytes)>0?'播放语音':'语音不可回放'))}
-  homeStatus.textContent=data.recording?'正在听':data.preparing?'准备中…':data.state||'连接手办';
+  homeStatus.textContent=data.recording?'正在听':data.preparing?'准备中…':data.state||'未连接';document.querySelector('.figure-status').classList.toggle('is-connected',!!data.connected);
   const message=data.message||(!data.connected?'请在设置中连接手办':'');if(message!==lastStatus){lastStatus=message;hint.textContent=message}
   hold.classList.toggle('holding',!!data.recording);if(!holding)hold.textContent=data.preparing?'准备中…':data.recording?'松开发送':'按住说话';
   const state=document.querySelector('.live-device-state');if(state)state.textContent=data.state||'未连接';

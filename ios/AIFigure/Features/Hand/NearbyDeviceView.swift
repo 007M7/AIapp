@@ -13,15 +13,21 @@ struct NearbyDeviceView: View {
         NavigationStack {
             Form {
                 if !nearby.connected {
+                    Section {
+                        Label("让小鲸靠近手机", systemImage: "sparkles")
+                            .font(.headline)
+                        Text("打开手机蓝牙，按一下手办按键唤醒。找到小鲸后，按提示确认连接。")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
                     Section("附近的手办") {
-                        Button(nearby.scanning ? "重新搜索" : "搜索手办") { nearby.scan() }
+                        Button(nearby.scanning ? "重新搜索附近的手办" : "搜索附近的手办") { nearby.scan() }
                             .disabled(nearby.connecting)
                         ForEach(nearby.devices) { device in
                             Button { nearby.connect(device) } label: {
                                 HStack { Label(device.name, systemImage: "figure.stand"); Spacer(); Text("连接").foregroundStyle(.secondary) }
                             }.disabled(nearby.connecting)
                         }
-                        if nearby.devices.isEmpty { Text("请开启手机蓝牙，将手办放在附近并保持唤醒。需要主板固件 0.5.15 或更新版本。")
+                        if nearby.devices.isEmpty { Text("还没有发现手办。请确认蓝牙已打开，手办已唤醒，然后重新搜索。")
                             .font(.footnote).foregroundStyle(.secondary) }
                     }
                 } else {
@@ -37,10 +43,10 @@ struct NearbyDeviceView: View {
                             }.disabled(nearby.working)
                         }
                     }
-                    Section("网络") {
+                    Section("连接网络") {
                         LabeledContent("Wi-Fi", value: nearby.status?.wifi == true ? nearby.status?.ssid ?? "已连接" : "未连接")
                         LabeledContent("互动服务", value: nearby.status?.ready == true ? "已连接" : "未连接")
-                        TextField("Wi-Fi／手机热点名称（2.4GHz）", text: $ssid)
+                        TextField("2.4 GHz Wi-Fi 或手机热点名称", text: $ssid)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                         if showPassword { TextField("网络密码", text: $password).textInputAutocapitalization(.never).autocorrectionDisabled() }
                         else { SecureField("网络密码", text: $password).textInputAutocapitalization(.never).autocorrectionDisabled() }
@@ -48,10 +54,10 @@ struct NearbyDeviceView: View {
                         Button(nearby.working ? "正在处理…" : "连接这个网络") {
                             nearby.command("wifi", fields: ["s": ssid, "p": password]); password = ""
                         }.disabled(nearby.working || ssid.isEmpty || ssid.utf8.count > 32 || password.utf8.count > 63 || (!password.isEmpty && password.utf8.count < 8))
-                        Text("可连接家中 Wi-Fi 或手机热点。新网络失败时保留原配置；联网后还需接通互动服务。")
+                        Text("请输入 2.4 GHz 网络名称和密码。联网后还需要连接可用的互动服务。")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
-                    Section("当前局域网的互动服务") {
+                    Section("连接互动服务") {
                         Button(discovery.searching ? "重新寻找服务" : "寻找服务") { discovery.start() }
                         ForEach(discovery.services) { service in
                             Button(service.name) { nearby.command("server", fields: ["s": service.host, "n": service.port]) }
