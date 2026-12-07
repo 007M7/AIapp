@@ -1,47 +1,48 @@
 import {DiaryStore,MemoStore,PersonalDiaryStore,localDay,monthCells} from './diary.mjs';
 
 export function initDiary(){
+  const isEn=new URLSearchParams(location.search).get('lang')==='en';
   const panel=document.querySelector('#diary-panel'),trigger=document.querySelector('#wall-diary'),close=document.querySelector('#diary-close'),content=document.querySelector('#diary-content');
   let storage;try{storage=window.localStorage}catch{storage={getItem(){throw Error('unavailable')},setItem(){throw Error('unavailable')}}}
   const store=new DiaryStore(storage,{demo:false}),memos=new MemoStore(storage),personal=new PersonalDiaryStore(storage);let today=store.ensureToday(),month=today.slice(0,7),view='closed',tapTimer=null;
-  function refreshBadge(){const unread=store.unread(today);trigger.classList.toggle('has-new',unread);trigger.setAttribute('aria-label',unread?'小鲸的日记，有新日记':'小鲸的日记');trigger.title=unread?'小鲸的日记 · 有新日记':'小鲸的日记'}
+  function refreshBadge(){const unread=store.unread(today);trigger.classList.toggle('has-new',unread);trigger.setAttribute('aria-label',unread?(isEn?"Xiaojing's Diary, new entry":'小鲸的日记，有新日记'):(isEn?"Xiaojing's Diary":'小鲸的日记'));trigger.title=unread?(isEn?"Xiaojing's Diary · New":'小鲸的日记 · 有新日记'):(isEn?"Xiaojing's Diary":'小鲸的日记')}
   function checkDay(){const day=localDay();if(day!==today){today=store.ensureToday();refreshBadge()}}
   function showEntry(item,day){
     view='entry';panel.dataset.view='entry';content.replaceChildren();
-    const nav=document.createElement('button');nav.className='diary-back';nav.textContent='‹ 日历';nav.addEventListener('click',calendar);
+    const nav=document.createElement('button');nav.className='diary-back';nav.textContent=isEn?'‹ Calendar':'‹ 日历';nav.addEventListener('click',calendar);
     const date=document.createElement('div');date.className='diary-date';date.textContent=day.replaceAll('-',' / ');
     const title=document.createElement('h3');title.textContent=item.title;
-    const body=document.createElement('p');body.className='diary-body diary-scroll';body.textContent=item.body;body.tabIndex=0;body.setAttribute('aria-label','日记正文');
+    const body=document.createElement('p');body.className='diary-body diary-scroll';body.textContent=item.body;body.tabIndex=0;body.setAttribute('aria-label',isEn?'Diary entry':'日记正文');
     content.append(nav,date,title,body);
   }
-  function entry(day){const item=store.read(day),mine=personal.get(day),oldMemo=memos.get(day);month=day.slice(0,7);refreshBadge();const parts=[];if(item)parts.push(item.body);if(mine)parts.push('我的日记\n'+mine);if(oldMemo)parts.push([oldMemo.title,oldMemo.text].filter(Boolean).join('\n'));showEntry({title:item?.title||'这一天',body:parts.join('\n\n')||'这一天还没有日记。'},day)}
+  function entry(day){const item=store.read(day),mine=personal.get(day),oldMemo=memos.get(day);month=day.slice(0,7);refreshBadge();const parts=[];if(item)parts.push(item.body);if(mine)parts.push((isEn?'My Diary\n':'我的日记\n')+mine);if(oldMemo)parts.push([oldMemo.title,oldMemo.text].filter(Boolean).join('\n'));showEntry({title:item?.title||(isEn?'This Day':'这一天'),body:parts.join('\n\n')||(isEn?'No entry for this day yet.':'这一天还没有日记。')},day)}
   function moveMonth(delta){const [y,m]=month.split('-').map(Number),d=new Date(y,m-1+delta,1);month=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;calendar()}
   function editDiary(day){
     view='edit';panel.dataset.view='memo';content.replaceChildren();
-    const nav=document.createElement('button');nav.className='diary-back';nav.textContent='‹ 日历';nav.addEventListener('click',calendar);
+    const nav=document.createElement('button');nav.className='diary-back';nav.textContent=isEn?'‹ Calendar':'‹ 日历';nav.addEventListener('click',calendar);
     const date=document.createElement('div');date.className='diary-date';date.textContent=day.replaceAll('-',' / ');
-    const title=document.createElement('h3');title.textContent='我的日记';
-    const input=document.createElement('textarea');input.className='memo-input';input.setAttribute('aria-label','日记内容');input.placeholder='写下这一天的事…';input.maxLength=5000;input.value=personal.get(day);
+    const title=document.createElement('h3');title.textContent=isEn?'My Diary':'我的日记';
+    const input=document.createElement('textarea');input.className='memo-input';input.setAttribute('aria-label',isEn?'Diary content':'日记内容');input.placeholder=isEn?'Write about today…':'写下这一天的事…';input.maxLength=5000;input.value=personal.get(day);
     const status=document.createElement('div');status.className='memo-status';status.setAttribute('role','status');
-    const save=document.createElement('button');save.className='memo-save';save.textContent='保存';save.addEventListener('click',()=>{if(personal.save(day,input.value))calendar();else status.textContent='保存失败，请检查浏览器存储后重试。'});
+    const save=document.createElement('button');save.className='memo-save';save.textContent=isEn?'Save':'保存';save.addEventListener('click',()=>{if(personal.save(day,input.value))calendar();else status.textContent=isEn?'Save failed, check browser storage.':'保存失败，请检查浏览器存储后重试。'});
     content.append(nav,date,title,input,status,save);
   }
   function memo(day){
     view='memo';panel.dataset.view='memo';content.replaceChildren();
-    const nav=document.createElement('button');nav.className='diary-back';nav.textContent='‹ 日历';nav.addEventListener('click',calendar);
+    const nav=document.createElement('button');nav.className='diary-back';nav.textContent=isEn?'‹ Calendar':'‹ 日历';nav.addEventListener('click',calendar);
     const date=document.createElement('div');date.className='diary-date';date.textContent=day.replaceAll('-',' / ');
-    const title=document.createElement('input');title.type='text';title.className='memo-title';title.setAttribute('aria-label','事项名称');title.placeholder='填写事项，例如：生日';title.maxLength=100;
-    const input=document.createElement('textarea');input.className='memo-input';input.setAttribute('aria-label','事项内容');input.placeholder='写下这一天的事…';input.maxLength=2000;
+    const title=document.createElement('input');title.type='text';title.className='memo-title';title.setAttribute('aria-label',isEn?'Event title':'事项名称');title.placeholder=isEn?'Title, e.g. Birthday':'填写事项，例如：生日';title.maxLength=100;
+    const input=document.createElement('textarea');input.className='memo-input';input.setAttribute('aria-label',isEn?'Note':'事项内容');input.placeholder=isEn?'Write about this day…':'写下这一天的事…';input.maxLength=2000;
     const existing=memos.get(day);if(existing){title.value=existing.title;input.value=existing.text}
-    const save=document.createElement('button');save.className='memo-save';save.textContent='保存';
+    const save=document.createElement('button');save.className='memo-save';save.textContent=isEn?'Save':'保存';
     const status=document.createElement('div');status.className='memo-status';status.setAttribute('role','status');
-    save.addEventListener('click',()=>{if(memos.save(day,title.value,input.value)){calendar()}else{status.textContent='保存失败，请检查浏览器存储后重试。'}});
+    save.addEventListener('click',()=>{if(memos.save(day,title.value,input.value)){calendar()}else{status.textContent=isEn?'Save failed, check browser storage.':'保存失败，请检查浏览器存储后重试。'}});
     content.append(nav,date,title,input,status,save);
   }
   function calendar(){
     clearTimeout(tapTimer);tapTimer=null;view='calendar';panel.dataset.view='calendar';content.replaceChildren();
-    const bar=document.createElement('div');bar.className='calendar-bar';const prev=document.createElement('button'),next=document.createElement('button'),heading=document.createElement('strong');prev.textContent='‹';prev.setAttribute('aria-label','上个月');next.textContent='›';next.setAttribute('aria-label','下个月');heading.textContent=month.replace('-',' 年 ')+' 月';prev.addEventListener('click',()=>moveMonth(-1));next.addEventListener('click',()=>moveMonth(1));bar.append(prev,heading,next);
-    const grid=document.createElement('div');grid.className='calendar-grid';for(const w of ['一','二','三','四','五','六','日']){const x=document.createElement('span');x.className='calendar-weekday';x.textContent=w;grid.append(x)}
+    const bar=document.createElement('div');bar.className='calendar-bar';const prev=document.createElement('button'),next=document.createElement('button'),heading=document.createElement('strong');prev.textContent='‹';prev.setAttribute('aria-label',isEn?'Previous month':'上个月');next.textContent='›';next.setAttribute('aria-label',isEn?'Next month':'下个月');heading.textContent=isEn?month:month.replace('-',' 年 ')+' 月';prev.addEventListener('click',()=>moveMonth(-1));next.addEventListener('click',()=>moveMonth(1));bar.append(prev,heading,next);
+    const grid=document.createElement('div');grid.className='calendar-grid';for(const w of (isEn?['M','T','W','T','F','S','S']:['一','二','三','四','五','六','日'])){const x=document.createElement('span');x.className='calendar-weekday';x.textContent=w;grid.append(x)}
     const [y,m]=month.split('-').map(Number);let pendingDay='';
     for(const day of monthCells(y,m)){
       if(!day){grid.append(document.createElement('span'));continue}

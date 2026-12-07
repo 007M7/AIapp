@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aimeu 启动动画</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; background: #eef2f6; }
+.preview { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.phone { position: relative; width: min(390px, 100%); height: min(844px, calc(100dvh - 48px)); min-height: 520px; overflow: hidden; border: 8px solid #172439; border-radius: 48px; background: #fff; box-shadow: 0 25px 80px #17243922; isolation: isolate; }
+.home { width: 100%; height: 100%; border: 0; display: grid; place-content: center; gap: 16px; justify-items: center; cursor: pointer; background: #fff; }
+.icon { width: 88px; height: 88px; border-radius: 22px; overflow: hidden; display: grid; place-items: center; box-shadow: 0 12px 30px #3779bf2e; }
+.icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.hint { color: #64748b; font-size: 13px; letter-spacing: .04em; }
+.splash { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none; background: #fff; }
+.launch-content { position: relative; display: flex; flex-direction: column; align-items: center; gap: 18px; transform: translateY(-10px); }
+.launch-icon { width: 84px; height: 84px; overflow: hidden; border-radius: 21px; box-shadow: 0 14px 34px #3779bf30; opacity: 0; transform: translateY(8px) scale(.88); }
+.launch-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.brand { position: relative; display: flex; align-items: baseline; justify-content: center; gap: 6px; padding: 0 12px; white-space: nowrap; filter: drop-shadow(0 3px 10px #4b8fca16); }
+.ai { color: #102d59; font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif; font-style: italic; font-size: clamp(40px, 11vw, 48px); line-height: 1; font-weight: 600; letter-spacing: -.03em; opacity: 0; transform: translateY(4px); }
+.meu { display: block; height: clamp(39px, 10.7vw, 46px); width: auto; transform: translateY(4px); clip-path: inset(0 100% 0 0); }
+.phone.playing .splash { animation: splash 1.45s both; }
+.phone.playing .launch-icon { animation: icon-in .40s cubic-bezier(.2,.8,.25,1) .04s both; }
+.phone.playing .ai { animation: ai .28s ease-out .22s both; }
+.phone.playing .meu { animation: write .68s cubic-bezier(.25,.1,.3,1) .36s both; }
+@keyframes icon-in { 0% { opacity: 0; transform: translateY(8px) scale(.88); } 65% { opacity: 1; transform: translateY(-2px) scale(1.03); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes splash { 0%, 82% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
+@keyframes ai { to { opacity: 1; transform: translateY(0); } }
+@keyframes write { 99% { clip-path: inset(0 -2px 0 0); } 100% { clip-path: none; } }
+@media (prefers-reduced-motion: reduce) { .phone.playing .splash { animation-duration: 1s; } .phone.playing .launch-icon, .phone.playing .ai, .phone.playing .meu { animation-duration: .01s; animation-delay: 0s; } }
+@media (max-width: 480px) { .preview { padding: 0; } .phone { width: 100%; height: 100dvh; min-height: 0; border: 0; border-radius: 0; box-shadow: none; } }
+</style>
+</head>
+<body>
+<main class="preview">
+  <section class="phone" id="phone">
+    <button class="home" id="start" type="button" aria-label="点击播放 Aimeu 启动动画">
+      <span class="icon" aria-hidden="true"><img src="assets/aimeu-icon-1024.png" alt=""></span>
+      <span class="hint">点击图标播放（总时长 1.45s）</span>
+    </button>
+    <div class="splash" aria-label="Aimeu" role="img">
+      <div class="launch-content"><div class="launch-icon"><img src="assets/aimeu-icon-1024.png" alt=""></div><div class="brand" aria-hidden="true"><span class="ai">Ai</span><img class="meu" src="assets/aimeu-meu-lettering-tight.png" alt=""></div></div>
+    </div>
+  </section>
+</main>
+<script>
+const phone = document.getElementById('phone');
+const start = document.getElementById('start');
+start.addEventListener('click', () => {
+  phone.classList.remove('playing');
+  void phone.offsetWidth;
+  phone.classList.add('playing');
+});
+phone.querySelector('.splash').addEventListener('animationend', event => {
+  if (event.animationName === 'splash') phone.classList.remove('playing');
+});
+</script>
+</body>
+</html>

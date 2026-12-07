@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>认识 meu · 方案 A 预览</title>
+<style>
+@font-face {
+  font-family: 'ZCOOL QingKe HuangYou';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/ZCOOLQingKeHuangYou-sub.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Leckerli One';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/LeckerliOne.woff2') format('woff2');
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", "MiSans", "Helvetica Neue", sans-serif;
+  background: #edf2f7;
+  color: #0e1f3b;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 16px 24px;
+  gap: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 顶部外部审阅条（不在手机屏内） */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #dbe4f0;
+  border-radius: 999px;
+  padding: 6px 10px;
+  box-shadow: 0 8px 24px rgba(14, 31, 59, 0.06);
+}
+.tag-fixed {
+  font-size: 12px;
+  font-weight: 600;
+  color: #317fe7;
+  background: #eef5fe;
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+.seg {
+  display: inline-flex;
+  background: #f1f5fa;
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+.seg button, .btn-replay {
+  border: 0;
+  background: transparent;
+  color: #4b6588;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.seg button.active {
+  background: #317fe7;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(49, 127, 231, 0.28);
+}
+.btn-replay {
+  background: #f1f5fa;
+  color: #0e1f3b;
+}
+.btn-replay:hover { background: #e3ecf7; }
+
+/* iPhone 手机预览框（无按钮、无底部提示字；Tap 1 触发 Wink + 档案卡，Tap 2 进下一页） */
+.phone {
+  position: relative;
+  width: min(390px, 100%);
+  height: min(812px, calc(100dvh - 104px));
+  min-height: 600px;
+  border: 8px solid #172439;
+  border-radius: 48px;
+  background: #fff;
+  box-shadow: 0 26px 80px rgba(14, 31, 59, 0.14);
+  overflow: hidden;
+  padding: 48px 28px;
+  isolation: isolate;
+  cursor: default;
+  user-select: none;
+  outline: none;
+}
+.phone.ready {
+  cursor: pointer;
+}
+
+/* ================= 角色舞台：蓝泡 meu + 下面留艺术字 meu ================= */
+.stage-anchor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 146px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  transform-origin: center top;
+  transition: opacity .36s ease, top .55s cubic-bezier(.22, 1, .36, 1), transform .55s cubic-bezier(.22, 1, .36, 1);
+}
+.phone.wiki .stage-anchor {
+  top: 40px;
+  transform: scale(0.60);
+}
+.phone.advanced .stage-anchor {
+  opacity: 0;
+  top: 28px;
+  transform: scale(0.60);
+}
+
+.mascot-stage {
+  position: relative;
+  width: 212px;
+  height: 204px;
+  display: grid;
+  place-items: center;
+}
+
+.ripple {
+  position: absolute;
+  width: 176px;
+  height: 176px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(49, 127, 231, 0.28);
+  opacity: 0;
+}
+
+.aura-bubble {
+  position: absolute;
+  width: 178px;
+  height: 178px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #68aeff 0%, #317fe7 58%, #2266c7 100%);
+  box-shadow:
+    0 22px 46px rgba(49, 127, 231, 0.24),
+    inset 0 2px 6px rgba(255, 255, 255, 0.35);
+  opacity: 0;
+  transform: scale(0.84);
+}
+
+.meu-figure {
+  position: relative;
+  z-index: 2;
+  width: 136px;
+  aspect-ratio: 816 / 591;
+  opacity: 0;
+  transform: translateY(16px) scale(0.9);
+  filter: drop-shadow(0 6px 12px rgba(10, 42, 92, 0.14));
+  will-change: transform, opacity;
+}
+.meu-figure img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.meu-eyes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.eye { transform-box: fill-box; transform-origin: center; }
+
+/* Wink 表情：平常隐藏弯弧笑眼，触发 .phone.wiki 时右眼切换成俏皮 Wink 弧线 + 轻微歪头甜笑 */
+.wink-arc {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0.7);
+  transition: opacity .16s ease, transform .28s cubic-bezier(.22, 1.3, .36, 1);
+}
+.phone.wiki .eye-r-open {
+  opacity: 0;
+  transition: opacity .12s ease;
+}
+.phone.wiki .wink-arc {
+  opacity: 1;
+  transform: scale(1);
+}
+.phone.wiki .meu-figure {
+  rotate: -4deg;
+  transition: rotate .35s cubic-bezier(.22, 1.3, .36, 1);
+}
+
+/* 图标正下方恢复之前蓝色手写艺术字 meu */
+.meu-wordmark {
+  display: block;
+  width: 112px;
+  height: auto;
+  margin-top: 8px;
+  opacity: 0;
+  clip-path: inset(0 100% 0 0);
+  filter: drop-shadow(0 4px 10px rgba(49, 127, 231, 0.14));
+  transition: opacity .26s ease, transform .3s ease;
+}
+.phone.wiki .meu-wordmark {
+  opacity: 0 !important;
+  transform: translateY(-6px);
+}
+
+/* ================= 站酷黄油艺术（中文） + Leckerli One（粗圆倾斜连笔，贴合 meu 字标）单行定版 ================= */
+.hero-copy {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: 454px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  transition: opacity .28s ease, transform .38s cubic-bezier(.22, 1, .36, 1);
+}
+.phone.wiki .hero-copy,
+.phone.advanced .hero-copy {
+  opacity: 0;
+  transform: translateY(-14px);
+}
+
+.slogan,
+.wiki-title,
+.next-title {
+  font-family: "ZCOOL QingKe HuangYou", cursive;
+}
+.phone[data-lang="en"] .slogan,
+.phone[data-lang="en"] .wiki-title,
+.phone[data-lang="en"] .next-title {
+  font-family: "Leckerli One", "ZCOOL QingKe HuangYou", cursive;
+}
+
+.slogan {
+  margin: 0;
+  color: #0e1f3b;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: baseline;
+  white-space: nowrap;
+  gap: 0.34em;
+}
+.slogan-lead,
+.slogan-sub {
+  display: inline-block;
+  font-size: 31px;
+  line-height: 1.24;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  opacity: 0;
+  transform: translateY(10px);
+}
+.slogan-lead { color: #0e1f3b; }
+.slogan-sub { color: #256bd1; }
+
+.phone[data-lang="en"] .slogan {
+  gap: 0.28em;
+}
+.phone[data-lang="en"] .slogan-lead,
+.phone[data-lang="en"] .slogan-sub {
+  font-size: 24px;
+  line-height: 1.28;
+  letter-spacing: 0.01em;
+}
+
+/* ================= Tap 1 触发：Wink + 聊天截图样式品牌卡片（气泡逐条发出 + 占满下边框继续按钮） ================= */
+.wiki-sheet {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: 190px;
+  display: flex;
+  flex-direction: column;
+  background: #f4f7fc;
+  border: 1px solid rgba(49, 127, 231, 0.16);
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow: 0 18px 44px rgba(14, 31, 59, 0.08);
+  opacity: 0;
+  transform: translateY(24px) scale(0.97);
+  pointer-events: none;
+  transition: opacity .42s ease .10s, transform .5s cubic-bezier(.22, 1, .36, 1) .06s;
+}
+.phone.wiki:not(.advanced) .wiki-sheet {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+.phone.advanced .wiki-sheet {
+  opacity: 0;
+  transform: translateY(-16px) scale(0.98);
+  transition: opacity .26s ease, transform .3s ease;
+}
+
+.wiki-body {
+  display: flex;
+  flex-direction: column;
+}
+.chat-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px 12px;
+  background: rgba(255, 255, 255, 0.9);
+  border-bottom: 1px solid rgba(14, 31, 59, 0.06);
+}
+.chat-peer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chat-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34c759;
+  box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.16);
+  flex-shrink: 0;
+}
+.wiki-kicker {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #317fe7;
+  background: #eaf2fe;
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin: 0;
+}
+.wiki-title {
+  margin: 0;
+  font-family: "ZCOOL QingKe HuangYou", "Leckerli One", cursive;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: #0e1f3b;
+}
+.phone[data-lang="en"] .wiki-title {
+  font-family: "Leckerli One", cursive;
+  font-size: 21px;
+}
+
+.chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 18px 16px 20px;
+}
+.chat-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  opacity: 0;
+  transform: translateY(10px) scale(0.97);
+  transform-origin: left top;
+}
+.chat-row.cont {
+  padding-left: 34px;
+}
+.phone.wiki .chat-row:nth-child(1) {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity .32s ease .14s, transform .38s cubic-bezier(.22, 1.15, .36, 1) .14s;
+}
+.phone.wiki .chat-row:nth-child(2) {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity .32s ease .28s, transform .38s cubic-bezier(.22, 1.15, .36, 1) .28s;
+}
+.phone.wiki .chat-row:nth-child(3) {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity .34s ease .42s, transform .4s cubic-bezier(.22, 1.15, .36, 1) .42s;
+}
+.chat-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  margin-top: 2px;
+  box-shadow: 0 2px 6px rgba(49, 127, 231, 0.24);
+}
+.chat-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.chat-bubble {
+  margin: 0;
+  padding: 10px 13px;
+  background: #ffffff;
+  border: 1px solid rgba(14, 31, 59, 0.06);
+  border-radius: 6px 18px 18px 18px;
+  font-size: 13px;
+  line-height: 1.56;
+  color: #1e3352;
+  box-shadow: 0 3px 10px rgba(14, 31, 59, 0.04);
+}
+.chat-row.cont .chat-bubble {
+  border-radius: 8px 18px 18px 18px;
+}
+.chat-bubble.core {
+  background: linear-gradient(135deg, #ebf3ff 0%, #dfecfe 100%);
+  border-color: rgba(49, 127, 231, 0.22);
+  color: #164b9a;
+  font-weight: 600;
+}
+.phone[data-lang="en"] .chat-bubble {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.48;
+  padding: 9px 12px;
+}
+
+.wiki-cta {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 52px;
+  border: 0;
+  margin: 0;
+  padding: 0 20px;
+  background: linear-gradient(135deg, #4796f8 0%, #317fe7 58%, #2266c7 100%);
+  color: #fff;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: filter .18s ease, transform .12s ease;
+}
+.wiki-cta:hover {
+  filter: brightness(1.04);
+}
+.wiki-cta:active {
+  filter: brightness(0.95);
+}
+.phone[data-lang="en"] .wiki-cta {
+  letter-spacing: 0.02em;
+}
+
+/* ================= Tap 2 触发：进入下一页（S3 小鲸） ================= */
+.next-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(14px);
+  transition: opacity .38s ease .14s, transform .42s cubic-bezier(.22, 1, .36, 1) .14s;
+}
+.phone.advanced .next-stage {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.next-badge {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #317fe7;
+  background: #edf4fe;
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+.next-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  color: #0e1f3b;
+}
+.next-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #5b7496;
+}
+.btn-back {
+  margin-top: 10px;
+  border: 1px solid #d5e1ef;
+  background: #fff;
+  color: #317fe7;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 18px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+/* ================= 入场 + 待机动画序列 ================= */
+.phone.animate .aura-bubble {
+  animation: aura-in .55s cubic-bezier(.2,.85,.3,1) .04s both,
+             aura-breathe 3.6s ease-in-out 1.2s infinite;
+}
+.phone.animate .meu-figure {
+  animation: meu-enter .52s cubic-bezier(.22,.9,.3,1) .06s both,
+             meu-tilt .75s ease-in-out .48s 1,
+             meu-float 3.4s ease-in-out 1.25s infinite;
+}
+.phone.animate:not(.wiki) .eye {
+  animation: eye-blink-once .18s ease-in-out .48s 1,
+             eye-blink-loop 4.4s ease-in-out 1.8s infinite;
+}
+.phone.animate .ripple {
+  animation: ripple-out 1.05s cubic-bezier(.15,.7,.3,1) .44s 1 both;
+}
+.phone.animate .meu-wordmark {
+  animation: wordmark-write .58s cubic-bezier(.25,.1,.3,1) .36s both;
+}
+.phone.animate .slogan-lead {
+  animation: text-in .46s cubic-bezier(.22, 1, .36, 1) .64s both;
+}
+.phone.animate .slogan-sub {
+  animation: text-in .48s cubic-bezier(.22, 1, .36, 1) .90s both;
+}
+
+@keyframes aura-in {
+  0% { opacity: 0; transform: scale(0.80); }
+  70% { opacity: 1; transform: scale(1.03); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes aura-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
+}
+@keyframes meu-enter {
+  0% { opacity: 0; transform: translateY(16px) scale(0.90); }
+  65% { opacity: 1; transform: translateY(-3px) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes meu-tilt {
+  0%, 100% { rotate: 0deg; }
+  45% { rotate: -2.6deg; }
+}
+@keyframes meu-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes eye-blink-once {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.08); }
+}
+@keyframes eye-blink-loop {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.08); }
+}
+@keyframes wordmark-write {
+  0% { opacity: 0; clip-path: inset(0 100% 0 0); }
+  20% { opacity: 1; }
+  99% { opacity: 1; clip-path: inset(0 -2px 0 0); }
+  100% { opacity: 1; clip-path: none; }
+}
+@keyframes ripple-out {
+  0% { opacity: 0; transform: scale(0.76); }
+  25% { opacity: 0.45; }
+  100% { opacity: 0; transform: scale(1.36); }
+}
+@keyframes text-in {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone.animate * {
+    animation-duration: .01s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+  .aura-bubble, .meu-figure, .meu-wordmark, .slogan-lead, .slogan-sub {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+  .phone.wiki .chat-row {
+    transition-delay: 0s !important;
+  }
+}
+
+@media (max-width: 440px) {
+  body { padding: 10px; }
+  .phone { width: 100%; height: calc(100dvh - 82px); border-radius: 36px; border-width: 6px; padding: 36px 22px; }
+}
+</style>
+</head>
+<body>
+
+<div class="toolbar" role="region" aria-label="方案预览控制">
+  <span class="tag-fixed">方案 A｜单行定版</span>
+  <div class="seg" role="group" aria-label="语种">
+    <button type="button" id="btn-zh" class="active">中文</button>
+    <button type="button" id="btn-en">English</button>
+  </div>
+  <button type="button" class="btn-replay" id="btn-replay">重播</button>
+</div>
+
+<main class="phone animate" id="phone" data-lang="zh" role="button" tabindex="0" aria-label="认识 meu：点击触发 Wink 与档案卡，再次点击进入下一步">
+  <div class="stage-anchor">
+    <div class="mascot-stage">
+      <div class="ripple" aria-hidden="true"></div>
+      <div class="aura-bubble" aria-hidden="true"></div>
+      <div class="meu-figure" role="img" aria-label="meu 吉祥物">
+        <img src="assets/meu-body-clean.png" alt="">
+        <svg class="meu-eyes" viewBox="0 0 816 591" aria-hidden="true">
+          <g class="eye eye-l" transform="rotate(-5 321 240)">
+            <ellipse cx="321" cy="240" rx="48" ry="64" fill="#022354"/>
+            <circle cx="337" cy="212" r="16" fill="#ffffff"/>
+          </g>
+          <g class="eye eye-r-open" transform="rotate(-4 530 251)">
+            <ellipse cx="530" cy="251" rx="48" ry="65" fill="#022354"/>
+            <circle cx="545" cy="222" r="16" fill="#ffffff"/>
+          </g>
+          <path class="wink-arc" d="M 480 264 Q 530 214 580 260" fill="none" stroke="#022354" stroke-width="26" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+    <img class="meu-wordmark" src="assets/aimeu-meu-lettering-tight.png" alt="meu">
+  </div>
+
+  <div class="hero-copy">
+    <h1 class="slogan" id="copy-slogan">
+      <span class="slogan-lead" id="copy-lead">听见你</span>
+      <span class="slogan-sub" id="copy-sub">更懂自己</span>
+    </h1>
+  </div>
+
+  <section class="wiki-sheet" id="wiki-sheet" aria-label="来自 meu 的消息">
+    <div class="wiki-body" id="wiki-body">
+      <div class="chat-topbar">
+        <div class="chat-peer">
+          <span class="chat-dot" aria-hidden="true"></span>
+          <h2 class="wiki-title" id="wiki-title">你好，我是 meu</h2>
+        </div>
+        <p class="wiki-kicker" id="wiki-kicker">AIMEU</p>
+      </div>
+      <div class="chat-thread" id="chat-thread">
+        <div class="chat-row">
+          <div class="chat-avatar" aria-hidden="true"><img src="assets/aimeu-icon-1024.png" alt=""></div>
+          <p class="chat-bubble" id="w-p1">我是 Aimeu 的吉祥物 meu。比起呆在手机屏幕里，我们更想把这份陪伴，真正带到你的身边。</p>
+        </div>
+        <div class="chat-row cont">
+          <p class="chat-bubble" id="w-p2">我们一直相信，被好好听见本身就有力量——陪在你身边，也正是为了让你更好地做自己。</p>
+        </div>
+        <div class="chat-row cont">
+          <p class="chat-bubble core" id="w-core">我已经介绍完自己啦，现在让我先认识你吧。</p>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="wiki-cta" id="btn-wiki-next">继续</button>
+  </section>
+
+  <div class="next-stage" id="next-stage" aria-live="polite">
+    <span class="next-badge" id="next-badge">下一步 · 基础信息</span>
+    <h2 class="next-title" id="next-title">先认识一下你</h2>
+    <p class="next-desc" id="next-desc">此处衔接基础信息页：填写称呼与出生年月日（下一步进 S3 认识「小鲸」）</p>
+    <button type="button" class="btn-back" id="btn-back">返回重播 S2</button>
+  </div>
+</main>
+
+<script>
+const COPY = {
+  zh: {
+    lead: '听见你',
+    sub: '更懂自己',
+    wikiKicker: 'AIMEU',
+    wikiTitle: '你好，我是 meu',
+    wP1: '我是 Aimeu 的吉祥物 meu。比起呆在手机屏幕里，我们更想把这份陪伴，真正带到你的身边。',
+    wP2: '我们一直相信，被好好听见本身就有力量——陪在你身边，也正是为了让你更好地做自己。',
+    wCore: '我已经介绍完自己啦，现在让我先认识你吧。',
+    wikiCta: '继续',
+    nextBadge: '下一步 · 基础信息',
+    nextTitle: '先认识一下你',
+    nextDesc: '此处衔接基础信息页：填写称呼与出生年月日（下一步进 S3 认识「小鲸」）',
+    back: '返回重播 S2'
+  },
+  en: {
+    lead: 'Heard.',
+    sub: 'Truly understood.',
+    wikiKicker: 'AIMEU',
+    wikiTitle: "Hi, I'm meu.",
+    wP1: "I'm meu, Aimeu's mascot. Rather than staying inside a screen, we want to bring real company right beside you.",
+    wP2: 'We believe being truly heard has a quiet strength—standing beside you so you can be more deeply yourself.',
+    wCore: 'Now that you know me, let me get to know you first.',
+    wikiCta: 'Continue',
+    nextBadge: 'NEXT STEP · PROFILE',
+    nextTitle: 'Tell us about you',
+    nextDesc: 'Continues to basic profile (name & birthday), then S3 Meet Xiaojing',
+    back: 'Replay S2'
+  }
+};
+
+const phone = document.getElementById('phone');
+const btnZh = document.getElementById('btn-zh');
+const btnEn = document.getElementById('btn-en');
+const btnReplay = document.getElementById('btn-replay');
+const btnBack = document.getElementById('btn-back');
+const btnWikiNext = document.getElementById('btn-wiki-next');
+const wikiBody = document.getElementById('wiki-body');
+
+const map = {
+  lead: 'copy-lead',
+  sub: 'copy-sub',
+  wikiKicker: 'wiki-kicker',
+  wikiTitle: 'wiki-title',
+  wP1: 'w-p1',
+  wP2: 'w-p2',
+  wCore: 'w-core',
+  wikiCta: 'btn-wiki-next',
+  nextBadge: 'next-badge',
+  nextTitle: 'next-title',
+  nextDesc: 'next-desc',
+  back: 'btn-back'
+};
+
+let readyTimer = null;
+
+function scheduleReady() {
+  clearTimeout(readyTimer);
+  phone.classList.remove('ready', 'wiki', 'advanced');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  readyTimer = setTimeout(() => {
+    phone.classList.add('ready');
+  }, reduced ? 80 : 1220);
+}
+
+function replay() {
+  phone.classList.remove('animate', 'ready', 'wiki', 'advanced');
+  void phone.offsetWidth;
+  phone.classList.add('animate');
+  scheduleReady();
+}
+
+function setLang(l) {
+  phone.dataset.lang = l;
+  btnZh.classList.toggle('active', l === 'zh');
+  btnEn.classList.toggle('active', l === 'en');
+  const c = COPY[l];
+  for (const [k, id] of Object.entries(map)) {
+    document.getElementById(id).textContent = c[k];
+  }
+  replay();
+}
+
+function handleTap() {
+  if (!phone.classList.contains('ready')) return;
+  if (!phone.classList.contains('wiki')) {
+    phone.classList.add('wiki');
+  } else if (!phone.classList.contains('advanced')) {
+    phone.classList.add('advanced');
+  }
+}
+
+phone.addEventListener('click', (e) => {
+  if (e.target === btnBack) return;
+  handleTap();
+});
+phone.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    handleTap();
+  }
+});
+btnWikiNext.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (phone.classList.contains('ready') && phone.classList.contains('wiki')) {
+    phone.classList.add('advanced');
+  }
+});
+wikiBody.addEventListener('click', (e) => {
+  e.stopPropagation();
+});
+btnBack.addEventListener('click', (e) => {
+  e.stopPropagation();
+  replay();
+});
+btnZh.addEventListener('click', () => setLang('zh'));
+btnEn.addEventListener('click', () => setLang('en'));
+btnReplay.addEventListener('click', replay);
+const params = new URLSearchParams(location.search);
+if (params.get('lang') === 'en') {
+  setLang('en');
+} else {
+  scheduleReady();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aimeu · 多机型实机自适应 Onboarding 演练台</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  background: radial-gradient(circle at 20% 10%, #eef5ff 0%, #f4f7fb 52%, #e9eef6 100%);
+  color: #142847;
+  display: flex;
+  flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+}
+.studio-bar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 18px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border-bottom: 1px solid #dce6f2;
+  z-index: 10;
+}
+.bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.brand-tag {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1b4a8c;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #eaf3ff;
+  letter-spacing: .02em;
+}
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #eff4fa;
+  border: 1px solid #e1eaf5;
+}
+.seg button, .scenario-btn {
+  border: 0;
+  background: transparent;
+  color: #466184;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease, box-shadow .16s ease;
+  white-space: nowrap;
+}
+.seg button:hover, .scenario-btn:hover { background: rgba(255,255,255,.7); color: #163b6e; }
+.seg button.active {
+  background: #256bd1;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(37, 107, 209, .28);
+}
+.scenario-btn {
+  background: #ffffff;
+  border: 1px solid #dce6f2;
+  color: #1e4b8a;
+  font-weight: 600;
+}
+.scenario-btn.active {
+  background: #eaf3ff;
+  border-color: #93bef8;
+  color: #15458a;
+}
+.stage-canvas {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 20px 6px;
+  overflow: hidden;
+}
+.device-scaler {
+  transform-origin: center center;
+  transition: transform .22s cubic-bezier(.2, .8, .2, 1);
+  flex: none;
+}
+.device-shell {
+  position: relative;
+  background: #172439;
+  box-shadow: 0 28px 72px rgba(14, 31, 59, .18), 0 0 0 1px rgba(255, 255, 255, .6) inset;
+  overflow: hidden;
+  transition: width .22s ease, height .22s ease, border-radius .22s ease, padding .22s ease;
+}
+.device-shell.phone { border-radius: 50px; padding: 10px; }
+.device-shell.classic { border-radius: 36px; padding: 12px 10px; }
+.device-shell.foldable { border-radius: 32px; padding: 10px; background: #1d2c44; }
+.device-shell.tablet { border-radius: 30px; padding: 12px; background: #1b283d; }
+.device-notch {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 96px;
+  height: 24px;
+  border-radius: 999px;
+  background: #0d1421;
+  z-index: 20;
+  pointer-events: none;
+  display: none;
+}
+.device-shell.has-island .device-notch { display: block; }
+.device-screen {
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  overflow: hidden;
+}
+.device-shell.phone .device-screen { border-radius: 40px; }
+.device-shell.classic .device-screen { border-radius: 24px; }
+.device-shell.foldable .device-screen { border-radius: 22px; }
+.device-shell.tablet .device-screen { border-radius: 18px; }
+.device-screen iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+.telemetry-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 6px 16px 10px;
+  font-size: 11.5px;
+  color: #5f7691;
+}
+.telemetry-bar strong { color: #193b6b; font-weight: 600; }
+.telemetry-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .86);
+  border: 1px solid #dde6f2;
+}
+</style>
+</head>
+<body>
+
+<header class="studio-bar" aria-label="多机型实机演练控制条">
+  <div class="bar-row">
+    <span class="brand-tag">Aimeu 多端自适应演练台</span>
+    <div class="seg" id="device-seg" role="group" aria-label="设备型号切换">
+      <button type="button" data-dev="se">iPhone SE (375×667)</button>
+      <button type="button" data-dev="pro" class="active">iPhone 16 Pro (393×852)</button>
+      <button type="button" data-dev="max">Pro Max (430×932)</button>
+      <button type="button" data-dev="duo">折叠屏 / Duo (680×720)</button>
+      <button type="button" data-dev="ipadP">iPad 竖屏 (768×1024)</button>
+      <button type="button" data-dev="ipadL">iPad 横屏 (1180×820)</button>
+    </div>
+    <div class="seg" role="group" aria-label="语言">
+      <button type="button" id="btn-zh" class="active">中文</button>
+      <button type="button" id="btn-en">English</button>
+    </div>
+  </div>
+
+  <div class="bar-row">
+    <button type="button" class="scenario-btn active" data-scenario="new-user">1. 新用户全链路 (S0→S6)</button>
+    <button type="button" class="scenario-btn" data-scenario="returning-s1">2. 老用户重登直达 S6</button>
+    <button type="button" class="scenario-btn" data-scenario="no-figure">3. 暂无手办分流 (S4→S6)</button>
+    <button type="button" class="scenario-btn" data-scenario="with-figure">4. S5 配对连接 (S5→S6)</button>
+    <button type="button" class="scenario-btn" data-scenario="living-room">5. S6 客厅与方案 A 设置</button>
+    <div class="seg" id="step-seg" role="group" aria-label="单步直达">
+      <button type="button" data-step="home" class="active">S0</button>
+      <button type="button" data-step="s1">S1</button>
+      <button type="button" data-step="s2">S2</button>
+      <button type="button" data-step="profile">资料</button>
+      <button type="button" data-step="s3">S3</button>
+      <button type="button" data-step="s4">S4</button>
+      <button type="button" data-step="s5">S5</button>
+      <button type="button" data-step="s6">S6</button>
+    </div>
+  </div>
+</header>
+
+<main class="stage-canvas" id="stage-canvas">
+  <div class="device-scaler" id="device-scaler">
+    <div class="device-shell phone has-island" id="device-shell">
+      <div class="device-notch" aria-hidden="true"></div>
+      <div class="device-screen" id="device-screen">
+        <iframe id="demo-frame" title="Aimeu Onboarding 多端预览" src="aimeu-onboarding-preview.html?embedDevice=1&v=20261207o&safeTop=44"></iframe>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="telemetry-bar">
+  <span class="telemetry-chip">Swift 形态：<strong id="tel-form">standardPhone</strong></span>
+  <span class="telemetry-chip">逻辑分辨率：<strong id="tel-res">393 × 852 pt</strong></span>
+  <span class="telemetry-chip">等比缩放：<strong id="tel-fluid">1.00×</strong></span>
+  <span class="telemetry-chip">当前步骤：<strong id="tel-step">home</strong></span>
+  <span class="telemetry-chip">视口缩放：<strong id="tel-scale">100%</strong></span>
+  <span>Windows 静态镜像预览（同步 SwiftUI `AdaptiveLayoutEngine` 断点；真机 `.ipa` 编包需 macOS XcodeGen）</span>
+</footer>
+
+<script>
+const DEVICES = {
+  se:    { w: 375,  h: 667,  shell: 'classic',  island: false, form: 'compactPhone',    pad: 22 },
+  pro:   { w: 393,  h: 852,  shell: 'phone',    island: true,  form: 'standardPhone',   pad: 20 },
+  max:   { w: 430,  h: 932,  shell: 'phone',    island: true,  form: 'largePhone',      pad: 20 },
+  duo:   { w: 680,  h: 720,  shell: 'foldable', island: false, form: 'foldableSquare',  pad: 20 },
+  ipadP: { w: 768,  h: 1024, shell: 'tablet',   island: false, form: 'tabletPortrait',  pad: 24 },
+  ipadL: { w: 1180, h: 820,  shell: 'tablet',   island: false, form: 'tabletLandscape', pad: 24 },
+};
+
+const stageCanvas = document.getElementById('stage-canvas');
+const scaler = document.getElementById('device-scaler');
+const shell = document.getElementById('device-shell');
+const screenEl = document.getElementById('device-screen');
+const frame = document.getElementById('demo-frame');
+const telForm = document.getElementById('tel-form');
+const telRes = document.getElementById('tel-res');
+const telFluid = document.getElementById('tel-fluid');
+const telStep = document.getElementById('tel-step');
+const telScale = document.getElementById('tel-scale');
+
+let currentDev = 'pro';
+
+function applyDevice(key) {
+  currentDev = DEVICES[key] ? key : 'pro';
+  const d = DEVICES[currentDev];
+  for (const btn of document.querySelectorAll('#device-seg button')) {
+    btn.classList.toggle('active', btn.dataset.dev === currentDev);
+  }
+  shell.className = `device-shell ${d.shell}${d.island ? ' has-island' : ''}`;
+  shell.style.width = `${d.w + d.pad}px`;
+  shell.style.height = `${d.h + d.pad}px`;
+  screenEl.style.width = `${d.w}px`;
+  screenEl.style.height = `${d.h}px`;
+  telForm.textContent = d.form;
+  telRes.textContent = `${d.w} × ${d.h} pt`;
+  sendStudio('safeTop', d.island ? 44 : 0);
+  fitStage();
+}
+
+function fitStage() {
+  const d = DEVICES[currentDev];
+  const rect = stageCanvas.getBoundingClientRect();
+  const availW = Math.max(240, rect.width - 36);
+  const availH = Math.max(240, rect.height - 20);
+  const fullW = d.w + d.pad;
+  const fullH = d.h + d.pad;
+  const scale = Math.min(1, availW / fullW, availH / fullH);
+  scaler.style.transform = `scale(${scale.toFixed(4)})`;
+  telScale.textContent = `${Math.round(scale * 100)}%`;
+}
+
+function sendStudio(cmd, value) {
+  frame.contentWindow?.postMessage({ type: 'studio-cmd', cmd, value }, '*');
+}
+
+document.getElementById('device-seg').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-dev]');
+  if (btn) applyDevice(btn.dataset.dev);
+});
+
+for (const btn of document.querySelectorAll('[data-scenario]')) {
+  btn.addEventListener('click', () => {
+    for (const x of document.querySelectorAll('[data-scenario]')) x.classList.toggle('active', x === btn);
+    sendStudio('scenario', btn.dataset.scenario);
+  });
+}
+
+document.getElementById('step-seg').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-step]');
+  if (!btn) return;
+  for (const x of document.querySelectorAll('[data-scenario]')) x.classList.remove('active');
+  sendStudio('step', btn.dataset.step);
+});
+
+document.getElementById('btn-zh').addEventListener('click', () => {
+  document.getElementById('btn-zh').classList.add('active');
+  document.getElementById('btn-en').classList.remove('active');
+  sendStudio('lang', 'zh');
+});
+document.getElementById('btn-en').addEventListener('click', () => {
+  document.getElementById('btn-en').classList.add('active');
+  document.getElementById('btn-zh').classList.remove('active');
+  sendStudio('lang', 'en');
+});
+
+window.addEventListener('message', (e) => {
+  if (!e.data || e.data.type !== 'studio-state') return;
+  if (e.data.formFactor) telForm.textContent = e.data.formFactor;
+  if (e.data.scale && telFluid) telFluid.textContent = `${Number(e.data.scale).toFixed(2)}×`;
+  if (e.data.step) {
+    telStep.textContent = e.data.step;
+    const mapped = e.data.step === 'splash' ? 'home' : e.data.step;
+    for (const btn of document.querySelectorAll('#step-seg button')) {
+      btn.classList.toggle('active', btn.dataset.step === mapped);
+    }
+  }
+});
+
+window.addEventListener('resize', fitStage);
+applyDevice('pro');
+</script>
+</body>
+</html>

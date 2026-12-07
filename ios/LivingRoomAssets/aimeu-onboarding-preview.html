@@ -1,0 +1,3704 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aimeu · 完整启动与引导预览（S0 → S1 → S2 → S3）</title>
+<style>
+@font-face {
+  font-family: 'ZCOOL QingKe HuangYou';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/ZCOOLQingKeHuangYou-sub.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Leckerli One';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/LeckerliOne.woff2') format('woff2');
+}
+
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Helvetica Neue", sans-serif;
+  --font-rounded: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  --ink-primary: #0c1b33;
+  --ink-body: #1d314e;
+  --ink-secondary: #5e738f;
+  --ink-muted: #8b9eb7;
+  --brand-blue: #246bce;
+  --brand-blue-hi: #3b89f5;
+  --surface-field: #f3f6fb;
+  --hairline: rgba(15, 35, 68, 0.065);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: var(--font-sans);
+  background: #edf2f7;
+  color: var(--ink-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 16px 22px;
+  gap: 12px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* ================= 顶部外部审阅条（不在手机屏内） ================= */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 820px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #dbe4f0;
+  border-radius: 999px;
+  padding: 6px 10px;
+  box-shadow: 0 8px 24px rgba(14, 31, 59, 0.06);
+}
+.seg {
+  display: inline-flex;
+  background: #f1f5fa;
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+.seg button, .btn-pill {
+  border: 0;
+  background: transparent;
+  color: #4b6588;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.seg button.active {
+  background: #317fe7;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(49, 127, 231, 0.28);
+}
+.btn-pill {
+  background: #f1f5fa;
+  color: #355075;
+}
+.btn-pill:hover { background: #e3ecf7; }
+.btn-pill.on {
+  background: #eaf2fe;
+  color: #2067cb;
+  font-weight: 600;
+}
+
+/* ================= iPhone 手机预览框 ================= */
+.phone {
+  position: relative;
+  width: min(390px, 100%);
+  height: min(812px, calc(100dvh - 108px));
+  min-height: 620px;
+  border: 8px solid #172439;
+  border-radius: 48px;
+  background: #fff;
+  box-shadow: 0 26px 80px rgba(14, 31, 59, 0.14);
+  overflow: hidden;
+  isolation: isolate;
+  user-select: none;
+  --s: 1;
+  --t: 1;
+  --col-w: 430px;
+  --split-w: 960px;
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .34s ease, visibility .34s ease;
+  background: #fff;
+}
+.phone[data-step="home"] .screen-home,
+.phone[data-step="splash"] .screen-splash,
+.phone[data-step="s1"] .screen-s1,
+.phone[data-step="profile"] .screen-profile,
+.phone[data-step="s2"] .screen-s2,
+.phone[data-step="s3"] .screen-s3,
+.phone[data-step="s4"] .screen-s4,
+.phone[data-step="s5"] .screen-s5,
+.phone[data-step="s6"] .screen-s6 {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  z-index: 8;
+}
+
+/* ================= S0：桌面启动与 1.45s 开屏动效（完全同步 aimeu-launch-preview.html） ================= */
+.screen-home {
+  display: grid;
+  place-items: center;
+  z-index: 5;
+}
+.home-btn {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: calc(16px * var(--s));
+  cursor: pointer;
+  font-family: inherit;
+}
+.home-icon {
+  width: calc(88px * var(--s));
+  height: calc(88px * var(--s));
+  border-radius: calc(22px * var(--s));
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 12px 30px #3779bf2e;
+  transition: transform .16s ease;
+}
+.home-btn:active .home-icon {
+  transform: scale(0.94);
+}
+.home-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.home-hint {
+  color: #64748b;
+  font-size: calc(13px * var(--t));
+  letter-spacing: .04em;
+}
+
+.screen-splash {
+  display: grid;
+  place-items: center;
+  z-index: 6;
+}
+.launch-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(18px * var(--s));
+  transform: translateY(-10px);
+}
+.launch-icon {
+  width: calc(84px * var(--s));
+  height: calc(84px * var(--s));
+  overflow: hidden;
+  border-radius: calc(21px * var(--s));
+  box-shadow: 0 14px 34px #3779bf30;
+  opacity: 0;
+  transform: translateY(8px) scale(.88);
+}
+.launch-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.brand {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: calc(6px * var(--s));
+  padding: 0 12px;
+  white-space: nowrap;
+  filter: drop-shadow(0 3px 10px #4b8fca16);
+}
+.brand-ai {
+  color: #102d59;
+  font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+  font-style: italic;
+  font-size: calc(44px * var(--s));
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -.03em;
+  opacity: 0;
+  transform: translateY(4px);
+}
+.brand-meu {
+  display: block;
+  height: calc(42px * var(--s));
+  width: auto;
+  transform: translateY(4px);
+  clip-path: inset(0 100% 0 0);
+}
+.phone[data-step="splash"] .screen-splash { animation: splash-fade 1.45s both; }
+.phone[data-step="splash"] .launch-icon { animation: splash-icon-in .40s cubic-bezier(.2,.8,.25,1) .04s both; }
+.phone[data-step="splash"] .brand-ai { animation: splash-ai .28s ease-out .22s both; }
+.phone[data-step="splash"] .brand-meu { animation: splash-write .68s cubic-bezier(.25,.1,.3,1) .36s both; }
+
+@keyframes splash-icon-in {
+  0% { opacity: 0; transform: translateY(8px) scale(.88); }
+  65% { opacity: 1; transform: translateY(-2px) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes splash-fade {
+  0%, 82% { opacity: 1; visibility: visible; }
+  100% { opacity: 0; visibility: hidden; }
+}
+@keyframes splash-ai {
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes splash-write {
+  99% { clip-path: inset(0 -2px 0 0); }
+  100% { clip-path: none; }
+}
+
+/* ================= 光学瓷白与极轻海雾画布（去除简易线条，保持 S0/S2 纯白定版） ================= */
+.screen-s1,
+.screen-profile,
+.screen-s4,
+.screen-s5 {
+  background:
+    radial-gradient(ellipse 85% 58% at 92% 4%, rgba(92, 162, 250, 0.11) 0%, rgba(162, 210, 255, 0.03) 52%, transparent 78%),
+    radial-gradient(ellipse 80% 54% at 8% 96%, rgba(44, 118, 224, 0.07) 0%, rgba(120, 184, 248, 0.02) 48%, transparent 76%),
+    linear-gradient(180deg, #fafcff 0%, #ffffff 48%, #f8fbff 100%);
+}
+.s1-top,
+.s1-bottom {
+  position: relative;
+  z-index: 2;
+}
+
+/* ================= S1：极简登录与单勾选协议 ================= */
+.screen-s1 {
+  padding: calc(56px * var(--s)) calc(24px * var(--s)) calc(34px * var(--s));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  z-index: 4;
+}
+.s1-top {
+  display: flex;
+  flex-direction: column;
+}
+.s1-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: calc(16px * var(--s));
+}
+.s1-mark {
+  width: calc(48px * var(--s));
+  height: calc(48px * var(--s));
+  border-radius: calc(13px * var(--s));
+  overflow: hidden;
+  box-shadow: 0 8px 18px rgba(49, 127, 231, 0.2);
+}
+.s1-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.s1-title {
+  margin: 0 0 calc(20px * var(--s));
+  font-size: calc(27px * var(--t));
+  font-weight: 700;
+  line-height: 1.22;
+  color: var(--ink-primary);
+  letter-spacing: -0.022em;
+}
+.auth-tabs {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  padding: 4px;
+  background: #f1f5fb;
+  border-radius: 14px;
+  margin-bottom: 18px;
+}
+.auth-tab {
+  border: 0;
+  height: 36px;
+  background: transparent;
+  color: #5b7496;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  border-radius: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.auth-tab.active {
+  background: #fff;
+  color: #0e1f3b;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(14, 31, 59, 0.08);
+}
+.auth-tab.is-beta-locked {
+  color: #93a7c2;
+  cursor: not-allowed;
+}
+.tab-badge {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: rgba(49, 127, 231, 0.10);
+  color: #5d84ba;
+}
+
+.s1-form {
+  display: flex;
+  flex-direction: column;
+  gap: calc(14px * var(--s));
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: calc(6px * var(--t));
+}
+.field-label {
+  font-size: calc(12.5px * var(--t));
+  font-weight: 600;
+  color: var(--ink-secondary);
+  letter-spacing: 0.005em;
+}
+.tel-prefix {
+  display: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0e1f3b;
+  padding-right: 8px;
+  border-right: 1px solid #d5e1ef;
+  flex-shrink: 0;
+}
+.screen-s1[data-auth="phone"] .tel-prefix {
+  display: inline-block;
+}
+.input-wrap {
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--t));
+  height: calc(50px * var(--t));
+  padding: 0 calc(15px * var(--t));
+  background: var(--surface-field);
+  border: 1px solid var(--hairline);
+  border-radius: calc(16px * var(--t));
+  box-shadow: inset 0 1px 2px rgba(15, 35, 68, 0.02);
+  transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
+}
+.input-wrap:focus-within {
+  background: #fff;
+  border-color: rgba(36, 107, 206, 0.52);
+  box-shadow: 0 6px 18px rgba(36, 107, 206, 0.08), 0 0 0 3.5px rgba(36, 107, 206, 0.10);
+}
+.input-wrap input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: calc(15px * var(--t));
+  color: var(--ink-primary);
+}
+.input-wrap input::placeholder {
+  color: var(--ink-muted);
+}
+.btn-otp {
+  flex-shrink: 0;
+  border: 0;
+  background: #eaf2fe;
+  color: var(--brand-blue);
+  font-family: inherit;
+  font-size: calc(12.5px * var(--t));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: calc(6px * var(--t)) calc(13px * var(--t));
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .16s ease, transform .14s ease;
+}
+.btn-otp:active:not(:disabled) { transform: scale(0.96); }
+.btn-otp:disabled {
+  background: #eef2f8;
+  color: #889bb5;
+  cursor: default;
+}
+.s1-tip {
+  min-height: 18px;
+  font-size: 12px;
+  color: #317fe7;
+  margin-top: 2px;
+}
+.s1-tip.err {
+  color: #d94646;
+}
+
+.s1-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: calc(14px * var(--s));
+}
+.consent-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: calc(8px * var(--t));
+  font-size: calc(12.5px * var(--t));
+  line-height: 1.5;
+  color: #4b6588;
+  cursor: pointer;
+}
+.consent-row input {
+  margin-top: 2px;
+  width: calc(16px * var(--t));
+  height: calc(16px * var(--t));
+  accent-color: #317fe7;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.consent-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: #256bd1;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.consent-row.shake {
+  animation: gentle-shake .32s ease;
+  color: #d94646;
+}
+@keyframes gentle-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+.btn-primary {
+  width: 100%;
+  height: calc(52px * var(--t));
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--brand-blue-hi) 0%, var(--brand-blue) 100%);
+  color: #fff;
+  font-family: inherit;
+  font-size: calc(16px * var(--t));
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  cursor: pointer;
+  box-shadow: 0 10px 24px -4px rgba(36, 107, 206, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  transition: filter .18s ease, transform .16s cubic-bezier(.2,.8,.2,1), box-shadow .18s ease;
+}
+.btn-primary:hover { filter: brightness(1.03); box-shadow: 0 12px 26px -4px rgba(36, 107, 206, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.38); }
+.btn-primary:active { transform: scale(0.982); }
+
+/* ================= S1–S2：基础信息（称呼 + 无框开放式年月日滚轮） ================= */
+.screen-profile {
+  padding: calc(70px * var(--s)) calc(24px * var(--s)) calc(34px * var(--s));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  z-index: 4;
+}
+.screen-profile .s1-title {
+  margin: 0 0 calc(24px * var(--s));
+  font-size: calc(27px * var(--t));
+  letter-spacing: -0.02em;
+}
+.screen-profile .s1-form {
+  gap: calc(22px * var(--s));
+}
+.pf-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pf-date-pill {
+  font-size: calc(12px * var(--t));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #317fe7;
+}
+.pf-input-wrap {
+  height: calc(50px * var(--t));
+  padding: 0 calc(15px * var(--t));
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--hairline);
+  border-radius: calc(16px * var(--t));
+  box-shadow: 0 4px 16px rgba(15, 35, 68, 0.035), inset 0 1px 0 #ffffff;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.pf-input-wrap:focus-within {
+  background: #ffffff;
+  border-color: rgba(36, 107, 206, 0.52);
+  box-shadow: 0 8px 22px rgba(36, 107, 206, 0.09), 0 0 0 3.5px rgba(36, 107, 206, 0.10);
+}
+.pf-name-count {
+  flex-shrink: 0;
+  font-size: calc(11px * var(--t));
+  font-variant-numeric: tabular-nums;
+  color: #9cb0c9;
+}
+.wheel-open {
+  position: relative;
+  padding-top: 4px;
+}
+.wheel-cols-head {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  padding: 0 0 calc(6px * var(--t));
+  text-align: center;
+  font-size: calc(11px * var(--t));
+  font-weight: 600;
+  color: #93a6c0;
+  letter-spacing: 0.06em;
+}
+.wheel-picker {
+  position: relative;
+  height: calc(180px * var(--t));
+  background: transparent;
+  border: 0;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  overflow: hidden;
+}
+.wheel-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: calc(38px * var(--t));
+  transform: translateY(-50%);
+  border-radius: calc(12px * var(--t));
+  background: rgba(49, 127, 231, 0.08);
+  pointer-events: none;
+  z-index: 1;
+}
+.wheel-col {
+  height: calc(180px * var(--t));
+  padding: calc(72px * var(--t)) 0;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  position: relative;
+  z-index: 3;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.42) 25%, #000 42%, #000 58%, rgba(0, 0, 0, 0.42) 75%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.42) 25%, #000 42%, #000 58%, rgba(0, 0, 0, 0.42) 75%, transparent 100%);
+}
+.wheel-col::-webkit-scrollbar {
+  display: none;
+}
+.wheel-item {
+  height: calc(36px * var(--t));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  scroll-snap-align: center;
+  font-size: calc(14px * var(--t));
+  font-variant-numeric: tabular-nums;
+  color: #889eb8;
+  opacity: 0.72;
+  cursor: pointer;
+  transition: color .14s ease, font-size .14s ease, opacity .14s ease;
+}
+.wheel-item.active {
+  color: #0e1f3b;
+  font-size: calc(16.5px * var(--t));
+  font-weight: 600;
+  opacity: 1;
+}
+.screen-profile .btn-primary {
+  height: calc(52px * var(--t));
+  border-radius: 999px;
+}
+
+/* 协议摘要弹窗（端内只做 1 个总勾选查看示例） */
+.sheet-modal {
+  position: absolute;
+  inset: 0;
+  background: rgba(14, 31, 59, 0.34);
+  display: flex;
+  align-items: flex-end;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .24s ease, visibility .24s ease;
+  z-index: 10;
+}
+.sheet-modal.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.sheet-panel {
+  width: 100%;
+  background: #fff;
+  border-radius: 26px 26px 0 0;
+  padding: 22px 22px 26px;
+  transform: translateY(16px);
+  transition: transform .28s cubic-bezier(.22, 1, .36, 1);
+}
+.sheet-modal.open .sheet-panel {
+  transform: translateY(0);
+}
+.sheet-panel h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  color: #0e1f3b;
+}
+.sheet-panel p {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #4b6588;
+}
+
+/* ================= S2：认识 meu（等比居中舞台 + Widescreen 双列展示） ================= */
+.screen-s2 {
+  cursor: default;
+  outline: none;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: calc(28px * var(--s)) calc(24px * var(--s));
+  gap: calc(22px * var(--s));
+}
+.screen-s2.ready {
+  cursor: pointer;
+}
+
+.stage-anchor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  pointer-events: none;
+  transition: opacity .36s ease, transform .48s cubic-bezier(.22, 1, .36, 1);
+}
+
+.mascot-stage {
+  position: relative;
+  width: calc(212px * var(--s));
+  height: calc(204px * var(--s));
+  display: grid;
+  place-items: center;
+  transition: width .46s cubic-bezier(.22, 1, .36, 1), height .46s cubic-bezier(.22, 1, .36, 1);
+}
+.ripple {
+  position: absolute;
+  width: calc(176px * var(--s));
+  height: calc(176px * var(--s));
+  border-radius: 50%;
+  border: 1.5px solid rgba(49, 127, 231, 0.28);
+  opacity: 0;
+}
+.aura-bubble {
+  position: absolute;
+  width: calc(178px * var(--s));
+  height: calc(178px * var(--s));
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #68aeff 0%, #317fe7 58%, #2266c7 100%);
+  box-shadow: 0 22px 46px rgba(49, 127, 231, 0.24), inset 0 2px 6px rgba(255, 255, 255, 0.35);
+  opacity: 0;
+  transform: scale(0.84);
+  transition: width .46s cubic-bezier(.22, 1, .36, 1), height .46s cubic-bezier(.22, 1, .36, 1);
+}
+.meu-figure {
+  position: relative;
+  z-index: 2;
+  width: calc(136px * var(--s));
+  aspect-ratio: 816 / 591;
+  opacity: 0;
+  transform: translateY(16px) scale(0.9);
+  filter: drop-shadow(0 6px 12px rgba(10, 42, 92, 0.14));
+  will-change: transform, opacity;
+  transition: width .46s cubic-bezier(.22, 1, .36, 1), rotate .35s cubic-bezier(.22, 1.3, .36, 1);
+}
+.meu-figure img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.meu-eyes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.eye { transform-box: fill-box; transform-origin: center; }
+.wink-arc {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0.7);
+  transition: opacity .16s ease, transform .28s cubic-bezier(.22, 1.3, .36, 1);
+}
+.screen-s2.wiki .eye-r-open {
+  opacity: 0;
+  transition: opacity .12s ease;
+}
+.screen-s2.wiki .wink-arc {
+  opacity: 1;
+  transform: scale(1);
+}
+.screen-s2.wiki .meu-figure {
+  rotate: -4deg;
+  transition: rotate .35s cubic-bezier(.22, 1.3, .36, 1);
+}
+
+.meu-wordmark {
+  display: block;
+  width: calc(112px * var(--s));
+  height: auto;
+  margin-top: calc(8px * var(--s));
+  opacity: 0;
+  clip-path: inset(0 100% 0 0);
+  filter: drop-shadow(0 4px 10px rgba(49, 127, 231, 0.14));
+  transition: opacity .26s ease, transform .3s ease;
+}
+
+.hero-copy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  transition: opacity .26s ease, transform .34s cubic-bezier(.22, 1, .36, 1);
+}
+.screen-s2.wiki .hero-copy {
+  position: absolute;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-14px);
+}
+.phone:not([data-form="tabletLandscape"]) .screen-s2.wiki {
+  gap: calc(14px * var(--s));
+  padding-top: calc(34px * var(--s));
+  padding-bottom: calc(22px * var(--s));
+}
+.phone:not([data-form="tabletLandscape"]) .screen-s2.wiki .mascot-stage {
+  width: calc(136px * var(--s));
+  height: calc(130px * var(--s));
+}
+.phone:not([data-form="tabletLandscape"]) .screen-s2.wiki .aura-bubble {
+  width: calc(114px * var(--s));
+  height: calc(114px * var(--s));
+}
+.phone:not([data-form="tabletLandscape"]) .screen-s2.wiki .ripple {
+  width: calc(114px * var(--s));
+  height: calc(114px * var(--s));
+}
+.phone:not([data-form="tabletLandscape"]) .screen-s2.wiki .meu-figure {
+  width: calc(88px * var(--s));
+}
+.phone:not([data-form="tabletLandscape"]) .screen-s2.wiki .meu-wordmark {
+  display: none;
+}
+
+.slogan,
+.next-title {
+  font-family: "ZCOOL QingKe HuangYou", cursive;
+}
+.phone[data-lang="en"] .slogan,
+.phone[data-lang="en"] .next-title {
+  font-family: "Leckerli One", "ZCOOL QingKe HuangYou", cursive;
+}
+.phone[data-lang="en"] .wiki-title {
+  font-family: var(--font-rounded);
+  font-size: calc(16.5px * var(--t));
+  letter-spacing: -0.01em;
+}
+
+.slogan {
+  margin: 0;
+  color: #0e1f3b;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: baseline;
+  white-space: nowrap;
+  gap: 0.34em;
+}
+.slogan-lead,
+.slogan-sub {
+  display: inline-block;
+  font-size: calc(31px * var(--s));
+  line-height: 1.24;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  opacity: 0;
+  transform: translateY(10px);
+}
+.slogan-lead { color: #0e1f3b; }
+.slogan-sub { color: #256bd1; }
+
+.phone[data-lang="en"] .slogan { gap: 0.28em; }
+.phone[data-lang="en"] .slogan-lead,
+.phone[data-lang="en"] .slogan-sub {
+  font-size: calc(24px * var(--s));
+  line-height: 1.28;
+  letter-spacing: 0.01em;
+}
+
+/* S2 聊天卡片 + 独立悬浮胶囊主按钮 */
+.wiki-sheet {
+  position: absolute;
+  width: min(calc(100% - 32px), calc(410px * var(--s)));
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(16px * var(--t));
+  background: rgba(248, 251, 255, 0.94);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid var(--hairline);
+  border-radius: calc(28px * var(--t));
+  overflow: hidden;
+  box-shadow: 0 20px 48px -12px rgba(14, 31, 59, 0.11);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(20px) scale(0.97);
+  pointer-events: none;
+  transition: opacity .42s ease .10s, transform .5s cubic-bezier(.22, 1, .36, 1) .06s;
+}
+.screen-s2.wiki .wiki-sheet {
+  position: relative;
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+.wiki-body {
+  display: flex;
+  flex-direction: column;
+}
+.chat-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(14px * var(--t)) calc(18px * var(--t)) calc(12px * var(--t));
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid rgba(15, 35, 68, 0.055);
+}
+.chat-peer {
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--t));
+}
+.chat-dot {
+  width: calc(7px * var(--t));
+  height: calc(7px * var(--t));
+  border-radius: 50%;
+  background: #34c759;
+  box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.16);
+  flex-shrink: 0;
+}
+.wiki-title {
+  margin: 0;
+  font-family: var(--font-rounded);
+  font-size: calc(16.5px * var(--t));
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--ink-primary);
+}
+.wiki-kicker {
+  font-size: calc(10.5px * var(--t));
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #317fe7;
+  background: #eaf2fe;
+  padding: calc(4px * var(--t)) calc(10px * var(--t));
+  border-radius: 999px;
+  margin: 0;
+}
+.chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: calc(11px * var(--t));
+  padding: calc(18px * var(--t)) calc(16px * var(--t)) calc(20px * var(--t));
+}
+.chat-row {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(8px * var(--t));
+  opacity: 0;
+  transform: translateY(10px) scale(0.97);
+  transform-origin: left top;
+}
+.chat-row.cont { padding-left: calc(36px * var(--t)); }
+.screen-s2.wiki .chat-row:nth-child(1) {
+  opacity: 1; transform: translateY(0) scale(1);
+  transition: opacity .32s ease .14s, transform .38s cubic-bezier(.22, 1.15, .36, 1) .14s;
+}
+.screen-s2.wiki .chat-row:nth-child(2) {
+  opacity: 1; transform: translateY(0) scale(1);
+  transition: opacity .32s ease .28s, transform .38s cubic-bezier(.22, 1.15, .36, 1) .28s;
+}
+.screen-s2.wiki .chat-row:nth-child(3) {
+  opacity: 1; transform: translateY(0) scale(1);
+  transition: opacity .34s ease .42s, transform .4s cubic-bezier(.22, 1.15, .36, 1) .42s;
+}
+.chat-avatar {
+  width: calc(28px * var(--t));
+  height: calc(28px * var(--t));
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  margin-top: 2px;
+  box-shadow: 0 2px 6px rgba(49, 127, 231, 0.24);
+}
+.chat-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.chat-bubble {
+  margin: 0;
+  padding: calc(10px * var(--t)) calc(14px * var(--t));
+  background: #ffffff;
+  border: 1px solid rgba(14, 31, 59, 0.06);
+  border-radius: 6px 18px 18px 18px;
+  font-size: calc(13.5px * var(--t));
+  line-height: 1.56;
+  color: #1e3352;
+  box-shadow: 0 3px 10px rgba(14, 31, 59, 0.04);
+}
+.chat-row.cont .chat-bubble { border-radius: 8px 18px 18px 18px; }
+.chat-bubble.core {
+  background: linear-gradient(135deg, #ebf3ff 0%, #dfecfe 100%);
+  border-color: rgba(49, 127, 231, 0.22);
+  color: #164b9a;
+  font-weight: 600;
+}
+.phone[data-lang="en"] .chat-bubble {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: calc(13px * var(--t));
+  line-height: 1.48;
+  padding: calc(9px * var(--t)) calc(13px * var(--t));
+}
+
+.wiki-cta {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100% - 32px);
+  height: calc(50px * var(--t));
+  border: 0;
+  border-radius: 999px;
+  margin: 2px auto 0;
+  padding: 0 20px;
+  background: linear-gradient(180deg, var(--brand-blue-hi) 0%, var(--brand-blue) 100%);
+  color: #fff;
+  font-family: inherit;
+  font-size: calc(16px * var(--t));
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  box-shadow: 0 10px 24px -4px rgba(36, 107, 206, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  cursor: pointer;
+  transition: filter .18s ease, transform .16s cubic-bezier(.2,.8,.2,1);
+}
+.wiki-cta:hover { filter: brightness(1.03); }
+.wiki-cta:active { transform: scale(0.982); }
+.phone[data-lang="en"] .wiki-cta { letter-spacing: 0.015em; }
+
+/* S2 入场动效 */
+.screen-s2.animate .aura-bubble {
+  animation: aura-in .55s cubic-bezier(.2,.85,.3,1) .04s both,
+             aura-breathe 3.6s ease-in-out 1.2s infinite;
+}
+.screen-s2.animate .meu-figure {
+  animation: meu-enter .52s cubic-bezier(.22,.9,.3,1) .06s both,
+             meu-tilt .75s ease-in-out .48s 1,
+             meu-float 3.4s ease-in-out 1.25s infinite;
+}
+.screen-s2.animate:not(.wiki) .eye {
+  animation: eye-blink-once .18s ease-in-out .48s 1,
+             eye-blink-loop 4.4s ease-in-out 1.8s infinite;
+}
+.screen-s2.animate .ripple {
+  animation: ripple-out 1.05s cubic-bezier(.15,.7,.3,1) .44s 1 both;
+}
+.screen-s2.animate .meu-wordmark {
+  animation: wordmark-write .58s cubic-bezier(.25,.1,.3,1) .36s both;
+}
+.screen-s2.animate .slogan-lead {
+  animation: text-in .46s cubic-bezier(.22, 1, .36, 1) .64s both;
+}
+.screen-s2.animate .slogan-sub {
+  animation: text-in .48s cubic-bezier(.22, 1, .36, 1) .90s both;
+}
+
+@keyframes aura-in {
+  0% { opacity: 0; transform: scale(0.80); }
+  70% { opacity: 1; transform: scale(1.03); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes aura-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
+}
+@keyframes meu-enter {
+  0% { opacity: 0; transform: translateY(16px) scale(0.90); }
+  65% { opacity: 1; transform: translateY(-3px) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes meu-tilt {
+  0%, 100% { rotate: 0deg; }
+  45% { rotate: -2.6deg; }
+}
+@keyframes meu-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes eye-blink-once {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.08); }
+}
+@keyframes eye-blink-loop {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.08); }
+}
+@keyframes wordmark-write {
+  0% { opacity: 0; clip-path: inset(0 100% 0 0); }
+  20% { opacity: 1; }
+  99% { opacity: 1; clip-path: inset(0 -2px 0 0); }
+  100% { opacity: 1; clip-path: none; }
+}
+@keyframes ripple-out {
+  0% { opacity: 0; transform: scale(0.76); }
+  25% { opacity: 0.45; }
+  100% { opacity: 0; transform: scale(1.36); }
+}
+@keyframes text-in {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ================= S3：认识第一个手办角色「小鲸」（Three.js 2.5D 分层入场舞台） ================= */
+.screen-s3 {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #fbfdff;
+  z-index: 3;
+}
+.screen-s3.phase-intro {
+  cursor: pointer;
+}
+.s3-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+}
+.s3-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: url("assets/s3-coastal-living-bg.png") center/cover no-repeat;
+  opacity: 0;
+  transition: opacity .9s ease;
+}
+.screen-s3.phase-reveal .s3-fallback {
+  opacity: 1;
+}
+.s3-replay-btn {
+  position: absolute;
+  top: max(calc(46px * var(--s)), calc(var(--studio-safe-top, 0px) + 12px));
+  right: calc(18px * var(--s));
+  z-index: 5;
+  height: calc(34px * var(--t));
+  padding: 0 calc(14px * var(--t));
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.90);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  box-shadow: 0 4px 14px rgba(18, 52, 105, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  color: #18478d;
+  font-family: inherit;
+  font-size: calc(12.5px * var(--t));
+  font-weight: 600;
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .35s ease, background .18s ease, transform .15s ease;
+}
+.screen-s3.show-greeting .s3-replay-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+.s3-replay-btn:hover {
+  background: rgba(255, 255, 255, 0.62);
+}
+.s3-replay-btn:active {
+  transform: scale(0.96);
+}
+.s3-act1-copy {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 23%;
+  z-index: 3;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity .65s cubic-bezier(.22, 1, .36, 1), transform .65s cubic-bezier(.22, 1, .36, 1);
+}
+.screen-s3.phase-intro .s3-act1-copy {
+  opacity: 1;
+  transform: translateY(0);
+}
+.screen-s3.phase-reveal .s3-act1-copy {
+  opacity: 0;
+  transform: translateY(-14px);
+  transition-duration: .38s;
+}
+.s3-art-lead {
+  margin: 0;
+  font-family: "ZCOOL QingKe HuangYou", "PingFang SC", sans-serif;
+  font-size: calc(27px * var(--s));
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  color: #0e1f3b;
+}
+.s3-art-name {
+  margin: calc(10px * var(--s)) 0 0;
+  font-family: "ZCOOL QingKe HuangYou", "PingFang SC", sans-serif;
+  font-size: calc(40px * var(--s));
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: 0.06em;
+  color: #256bd1;
+  text-shadow: 0 8px 24px rgba(49, 127, 231, 0.16);
+}
+.phone[data-lang="en"] .s3-art-lead {
+  font-family: "Leckerli One", cursive, sans-serif;
+  font-size: calc(23px * var(--s));
+  letter-spacing: 0.01em;
+}
+.phone[data-lang="en"] .s3-art-name {
+  font-family: "Leckerli One", cursive, sans-serif;
+  font-size: calc(34px * var(--s));
+  letter-spacing: 0.015em;
+}
+.s3-reveal-ui {
+  position: absolute;
+  left: 50%;
+  right: auto;
+  width: min(calc(100% - 40px), calc(420px * var(--s)));
+  bottom: calc(24px * var(--s));
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: calc(11px * var(--t));
+  opacity: 0;
+  transform: translateX(-50%) translateY(20px);
+  pointer-events: none;
+  transition: opacity .55s cubic-bezier(.22, 1, .36, 1), transform .55s cubic-bezier(.22, 1, .36, 1);
+}
+.screen-s3.show-greeting .s3-reveal-ui {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  pointer-events: auto;
+}
+.s3-greet-card {
+  padding: calc(14px * var(--t)) calc(18px * var(--t));
+  border-radius: calc(24px * var(--t));
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.56) 0%, rgba(242, 248, 255, 0.36) 100%);
+  backdrop-filter: blur(26px) saturate(112%);
+  -webkit-backdrop-filter: blur(26px) saturate(112%);
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  box-shadow:
+    0 14px 34px rgba(18, 52, 102, 0.11),
+    inset 0 1px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.25);
+}
+.s3-greet-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.s3-greet-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ba3ff;
+  box-shadow: 0 0 8px rgba(75, 163, 255, 0.72);
+}
+.s3-name-tag {
+  font-size: calc(12.5px * var(--t));
+  font-weight: 700;
+  color: #164ea8;
+  letter-spacing: 0.03em;
+}
+.s3-greet-text {
+  margin: 0;
+  font-size: calc(14px * var(--t));
+  line-height: 1.56;
+  color: #0e203d;
+}
+.s3-next-btn {
+  width: 100%;
+  height: calc(52px * var(--t));
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(235, 245, 255, 0.68) 100%);
+  backdrop-filter: blur(28px) saturate(145%);
+  -webkit-backdrop-filter: blur(28px) saturate(145%);
+  box-shadow:
+    0 10px 26px -6px rgba(18, 52, 105, 0.13),
+    inset 0 1px 0 #ffffff;
+  color: #154896;
+  font-family: inherit;
+  font-size: calc(16px * var(--t));
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  cursor: pointer;
+  transition: background .18s ease, transform .16s cubic-bezier(.2,.8,.2,1), box-shadow .18s ease;
+}
+.s3-next-btn:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(238, 247, 255, 0.78) 100%);
+  box-shadow:
+    0 12px 28px -6px rgba(18, 52, 105, 0.16),
+    inset 0 1px 0 #ffffff;
+}
+.s3-next-btn:active {
+  transform: scale(0.982);
+}
+
+/* ================= S4（是否有手办分流） & S5（≤3 步极简连接，统一 iOS 空气感瓷白与胶囊体系） ================= */
+.screen-s4,
+.screen-s5 {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(46px * var(--s)) calc(22px * var(--s)) calc(28px * var(--s));
+  z-index: 2;
+  overflow: hidden;
+}
+.screen-s6 {
+  z-index: 2;
+  background: #dff0fb;
+}
+.s6-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+.flow-topbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.flow-back,
+.next-badge {
+  border: 1px solid rgba(255, 255, 255, 0.90);
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  box-shadow: 0 4px 14px rgba(18, 52, 105, 0.07), inset 0 1px 0 #ffffff;
+  border-radius: 999px;
+  font-family: inherit;
+}
+.flow-back {
+  height: calc(34px * var(--t));
+  padding: 0 calc(14px * var(--t));
+  display: inline-flex;
+  align-items: center;
+  color: #18478d;
+  font-size: calc(13px * var(--t));
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .16s ease, transform .14s ease;
+}
+.flow-back:hover { background: rgba(255, 255, 255, 0.92); }
+.flow-back:active { transform: scale(0.96); }
+.next-badge {
+  font-size: calc(11.5px * var(--t));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .04em;
+  color: var(--brand-blue);
+  padding: calc(6px * var(--t)) calc(12px * var(--t));
+}
+.btn-glass-ios {
+  width: 100%;
+  height: calc(52px * var(--t));
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(235, 245, 255, 0.68) 100%);
+  backdrop-filter: blur(28px) saturate(145%);
+  -webkit-backdrop-filter: blur(28px) saturate(145%);
+  box-shadow:
+    0 10px 26px -6px rgba(18, 52, 105, 0.13),
+    inset 0 1px 0 #ffffff;
+  color: #154896;
+  font-family: inherit;
+  font-size: calc(16px * var(--t));
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  cursor: pointer;
+  transition: background .18s ease, transform .16s cubic-bezier(.2,.8,.2,1), opacity .18s ease, box-shadow .18s ease;
+}
+.btn-glass-ios:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(238, 247, 255, 0.78) 100%);
+  box-shadow:
+    0 12px 28px -6px rgba(18, 52, 105, 0.16),
+    inset 0 1px 0 #ffffff;
+}
+.btn-glass-ios:active:not(:disabled) { transform: scale(0.982); }
+.btn-glass-ios:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.s4-body,
+.s5-pane {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.s4-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: calc(22px * var(--s)) 0 calc(30px * var(--s));
+}
+.s4-meu-hero {
+  width: calc(112px * var(--s));
+  height: calc(112px * var(--s));
+  border-radius: calc(28px * var(--s));
+  overflow: hidden;
+  box-shadow: 0 18px 40px rgba(32, 92, 175, 0.22);
+}
+.s4-meu-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.s4-choices {
+  display: flex;
+  flex-direction: column;
+  gap: calc(14px * var(--s));
+}
+.choice-card {
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(24px) saturate(130%);
+  -webkit-backdrop-filter: blur(24px) saturate(130%);
+  border-radius: calc(22px * var(--t));
+  padding: calc(16px * var(--t)) calc(18px * var(--t));
+  display: flex;
+  align-items: center;
+  gap: calc(14px * var(--t));
+  cursor: pointer;
+  box-shadow:
+    0 10px 26px -6px rgba(15, 35, 68, 0.06),
+    inset 0 1px 0 #ffffff;
+  transition: transform .16s cubic-bezier(.2,.8,.2,1), background .18s ease, box-shadow .18s ease;
+}
+.choice-card:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 14px 30px -6px rgba(36, 107, 206, 0.12), inset 0 1px 0 #ffffff;
+}
+.choice-card:active { transform: scale(0.984); }
+.choice-ico {
+  flex: none;
+  width: calc(50px * var(--s));
+  height: calc(50px * var(--s));
+  border-radius: calc(16px * var(--s));
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(210, 228, 250, 0.9);
+  box-shadow: 0 4px 12px rgba(49, 127, 231, 0.10);
+  overflow: hidden;
+  color: #2b75db;
+}
+.choice-ico img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+  display: block;
+}
+.choice-ico svg {
+  width: 30px;
+  height: 24px;
+  display: block;
+}
+.choice-text { flex: 1; min-width: 0; }
+.choice-title {
+  display: block;
+  font-size: calc(16px * var(--t));
+  font-weight: 700;
+  color: #0e1f3b;
+  margin-bottom: 2px;
+}
+.choice-sub {
+  display: block;
+  font-size: calc(12.5px * var(--t));
+  color: #557298;
+}
+.choice-arrow {
+  flex: none;
+  font-size: calc(20px * var(--t));
+  color: #6b8ebb;
+  font-weight: 500;
+}
+.s5-progress {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: calc(6px * var(--t));
+  margin-bottom: calc(14px * var(--s));
+}
+.s5-prog-seg {
+  height: calc(4.5px * var(--t));
+  border-radius: 999px;
+  background: rgba(49, 127, 231, 0.14);
+  transition: background .1s ease;
+}
+.s5-prog-seg.done { background: #317fe7; }
+.s5-pane { display: none; }
+.screen-s5[data-s5="1"] .s5-pane-1,
+.screen-s5[data-s5="2"] .s5-pane-2,
+.screen-s5[data-s5="3"] .s5-pane-3 {
+  display: flex;
+}
+.s5-head {
+  margin: 0 0 calc(6px * var(--t));
+  font-size: calc(23px * var(--t));
+  font-weight: 700;
+  letter-spacing: -0.018em;
+  color: var(--ink-primary);
+  text-align: center;
+}
+.s5-sub {
+  margin: 0 0 calc(14px * var(--s));
+  font-size: calc(13.5px * var(--t));
+  line-height: 1.48;
+  color: var(--ink-secondary);
+  text-align: center;
+}
+.s5-pane-2 .s5-head,
+.s5-pane-2 .s5-sub {
+  text-align: left;
+}
+.radar-box {
+  position: relative;
+  height: calc(196px * var(--s));
+  display: grid;
+  place-items: center;
+  margin: calc(10px * var(--s)) 0 calc(16px * var(--s));
+}
+.radar-ring {
+  position: absolute;
+  width: calc(134px * var(--s));
+  height: calc(134px * var(--s));
+  border-radius: 50%;
+  border: 0;
+  background: radial-gradient(circle, rgba(59, 137, 245, 0.16) 0%, rgba(59, 137, 245, 0.04) 58%, transparent 76%);
+  animation: s5Radar 2.8s ease-out infinite;
+}
+.radar-ring.r2 { animation-delay: 0.9s; }
+.radar-ring.r3 { animation-delay: 1.8s; }
+.screen-s5.found .radar-ring {
+  animation: none;
+  width: calc(160px * var(--s));
+  height: calc(160px * var(--s));
+  background: radial-gradient(circle, rgba(46, 166, 114, 0.16) 0%, rgba(46, 166, 114, 0.04) 58%, transparent 76%);
+}
+@keyframes s5Radar {
+  0% { transform: scale(0.84); opacity: 0.85; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+.radar-core {
+  position: relative;
+  z-index: 2;
+  width: calc(108px * var(--s));
+  height: calc(108px * var(--s));
+  border-radius: 50%;
+  background: #fff;
+  border: 2.5px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 14px 32px rgba(49, 127, 231, 0.18);
+  overflow: hidden;
+  padding: 0;
+}
+.radar-core img { width: 100%; height: 100%; object-fit: cover; object-position: center bottom; border-radius: 50%; display: block; }
+.ble-card {
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(20px) saturate(130%);
+  -webkit-backdrop-filter: blur(20px) saturate(130%);
+  border-radius: calc(20px * var(--t));
+  padding: calc(14px * var(--t)) calc(16px * var(--t));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 8px 22px -6px rgba(15, 35, 68, 0.06), inset 0 1px 0 #ffffff;
+}
+.screen-s5.found .ble-card {
+  border-color: rgba(88, 194, 146, 0.72);
+  background: rgba(242, 253, 248, 0.78);
+}
+.ble-id {
+  display: block;
+  font-size: calc(14.5px * var(--t));
+  font-weight: 700;
+  color: #0e1f3b;
+}
+.ble-pill {
+  font-size: calc(11.5px * var(--t));
+  font-weight: 600;
+  padding: calc(4px * var(--t)) calc(11px * var(--t));
+  border-radius: 999px;
+  background: #eaf2fc;
+  color: #317fe7;
+  white-space: nowrap;
+}
+.screen-s5.found .ble-pill {
+  background: #ddf6ea;
+  color: #1d8a5b;
+}
+.wifi-scan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: calc(8px * var(--t));
+  font-size: calc(12px * var(--t));
+  color: #5b7496;
+}
+.wifi-rescan {
+  border: 0;
+  background: #eaf2fe;
+  color: var(--brand-blue);
+  font-family: inherit;
+  font-size: calc(12px * var(--t));
+  font-weight: 600;
+  cursor: pointer;
+  padding: calc(5px * var(--t)) calc(12px * var(--t));
+  border-radius: 999px;
+  transition: background .16s ease, transform .14s ease;
+}
+.wifi-rescan:active { transform: scale(0.96); }
+.wifi-list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8px * var(--t));
+  margin-bottom: calc(14px * var(--s));
+}
+.wifi-row {
+  width: 100%;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-radius: calc(16px * var(--t));
+  padding: calc(13px * var(--t)) calc(15px * var(--t));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 6px 16px -4px rgba(15, 35, 68, 0.05);
+  transition: border-color .16s ease, background .16s ease;
+}
+.wifi-row.selected {
+  border-color: rgba(36, 107, 206, 0.56);
+  background: rgba(238, 246, 255, 0.94);
+}
+.wifi-name {
+  font-size: calc(14.5px * var(--t));
+  font-weight: 600;
+  color: #0e1f3b;
+}
+.wifi-ico {
+  width: calc(18px * var(--t));
+  height: calc(18px * var(--t));
+  color: #4f7bb4;
+  flex: none;
+}
+.wifi-ico path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.s5-spacer { flex: 1; }
+.s5-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.btn-link-muted {
+  border: 0;
+  background: transparent;
+  color: #6d85a6;
+  font-family: inherit;
+  font-size: calc(13px * var(--t));
+  padding: calc(6px * var(--t));
+  cursor: pointer;
+}
+.btn-link-muted:hover { color: #317fe7; }
+.skip-pass-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #4d6789;
+  cursor: pointer;
+  margin-top: 6px;
+}
+.skip-pass-row input { accent-color: #317fe7; }
+.s5-pane-3 {
+  justify-content: center;
+}
+.ready-hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-bottom: calc(26px * var(--s));
+}
+.ready-badge {
+  position: relative;
+  width: calc(108px * var(--s));
+  height: calc(108px * var(--s));
+  border-radius: 50%;
+  background: #fff;
+  border: 2.5px solid #fff;
+  box-shadow: 0 16px 36px rgba(49, 127, 231, 0.18);
+  margin-bottom: calc(18px * var(--s));
+}
+.ready-badge img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 12%;
+  display: block;
+}
+.ready-ok {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: calc(30px * var(--s));
+  height: calc(30px * var(--s));
+  border-radius: 50%;
+  background: #27a96c;
+  color: #fff;
+  font-weight: 700;
+  font-size: calc(15px * var(--t));
+  display: grid;
+  place-items: center;
+  border: 2.5px solid #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone[data-step="splash"] .screen-splash { animation-duration: .8s; }
+  .phone[data-step="splash"] .launch-icon,
+  .phone[data-step="splash"] .brand-ai,
+  .phone[data-step="splash"] .brand-meu,
+  .screen-s2.animate * {
+    animation-duration: .01s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+  .aura-bubble, .meu-figure, .meu-wordmark, .slogan-lead, .slogan-sub {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+  .screen-s2.wiki .chat-row { transition-delay: 0s !important; }
+}
+
+@media (max-width: 440px) {
+  body { padding: 10px; }
+  .phone { width: 100%; height: calc(100dvh - 104px); border-radius: 36px; border-width: 6px; }
+}
+
+/* ================= 多端实机适配镜像（?embedDevice=1，对齐 Swift AdaptiveLayoutEngine） ================= */
+html:has(>body.embed-device),
+body.embed-device {
+  width: 100% !important;
+  height: 100dvh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  background: #fff !important;
+  display: block !important;
+  overflow: hidden !important;
+}
+body.embed-device .toolbar { display: none !important; }
+body.embed-device .phone {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+body.embed-device .screen {
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+.phone[data-form="compactPhone"] .screen-s1,
+.phone[data-form="compactPhone"] .screen-profile,
+.phone[data-form="compactPhone"] .screen-s4,
+.phone[data-form="compactPhone"] .screen-s5 {
+  padding: 24px 20px 18px;
+}
+.phone[data-form="foldableSquare"] .screen-s1,
+.phone[data-form="foldableSquare"] .screen-profile,
+.phone[data-form="tabletPortrait"] .screen-s1,
+.phone[data-form="tabletPortrait"] .screen-profile {
+  align-items: center;
+  justify-content: center;
+  gap: calc(24px * var(--s));
+  padding: calc(32px * var(--s)) calc(28px * var(--s));
+}
+.phone[data-form="foldableSquare"] .s1-top,
+.phone[data-form="foldableSquare"] .s1-bottom,
+.phone[data-form="tabletPortrait"] .s1-top,
+.phone[data-form="tabletPortrait"] .s1-bottom {
+  width: min(calc(100% - 40px), var(--col-w));
+}
+.phone[data-form="foldableSquare"] .screen-s4,
+.phone[data-form="foldableSquare"] .screen-s5,
+.phone[data-form="tabletPortrait"] .screen-s4,
+.phone[data-form="tabletPortrait"] .screen-s5 {
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(14px * var(--s));
+  padding: clamp(24px, 3.3dvh, 34px) calc(28px * var(--s)) clamp(24px, 3.5dvh, 36px);
+}
+.phone[data-form="foldableSquare"] .screen-s4 > div:last-child,
+.phone[data-form="tabletPortrait"] .screen-s4 > div:last-child,
+.phone[data-form="tabletLandscape"] .screen-s4 > div:last-child {
+  display: none;
+}
+.phone[data-form="foldableSquare"] .screen-s4 > *,
+.phone[data-form="foldableSquare"] .screen-s5 > * {
+  width: min(calc(100% - 16px), 608px);
+}
+.phone[data-form="tabletPortrait"] .screen-s4 > *,
+.phone[data-form="tabletPortrait"] .screen-s5 > * {
+  width: min(calc(100% - 24px), 640px);
+}
+.phone[data-form="foldableSquare"] .s4-body,
+.phone[data-form="foldableSquare"] .s5-pane,
+.phone[data-form="tabletPortrait"] .s4-body,
+.phone[data-form="tabletPortrait"] .s5-pane {
+  flex: 1;
+  min-height: 0;
+}
+.phone[data-form="foldableSquare"] .s4-body,
+.phone[data-form="tabletPortrait"] .s4-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(16px, 2.5dvh, 26px);
+  padding: 4px 0;
+}
+.phone[data-form="foldableSquare"] .s4-hero,
+.phone[data-form="tabletPortrait"] .s4-hero {
+  flex: 1;
+  margin: 0;
+}
+.phone[data-form="foldableSquare"] .s4-meu-hero {
+  width: clamp(136px, 19.5dvh, 172px);
+  height: clamp(136px, 19.5dvh, 172px);
+  border-radius: clamp(34px, 4.8dvh, 42px);
+  box-shadow: 0 22px 48px rgba(32, 92, 175, 0.22), 0 0 0 16px rgba(59, 137, 245, 0.055);
+}
+.phone[data-form="foldableSquare"] .s4-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(18px * var(--s));
+  width: 100%;
+}
+.phone[data-form="foldableSquare"] .choice-card {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: clamp(276px, 43dvh, 364px);
+  padding: clamp(24px, 3.6dvh, 34px) calc(22px * var(--t));
+  border-radius: calc(26px * var(--t));
+  gap: clamp(14px, 2dvh, 18px);
+}
+.phone[data-form="foldableSquare"] .choice-ico {
+  width: clamp(104px, 15.5dvh, 136px);
+  height: clamp(104px, 15.5dvh, 136px);
+  border-radius: clamp(26px, 3.8dvh, 34px);
+}
+.phone[data-form="foldableSquare"] .choice-text {
+  flex: none;
+}
+.phone[data-form="foldableSquare"] .choice-title {
+  font-size: calc(18px * var(--t));
+  margin-bottom: 4px;
+}
+.phone[data-form="foldableSquare"] .choice-sub {
+  font-size: calc(13.5px * var(--t));
+}
+.phone[data-form="foldableSquare"] .choice-arrow {
+  width: calc(34px * var(--t));
+  height: calc(34px * var(--t));
+  border-radius: 50%;
+  background: rgba(49, 127, 231, 0.08);
+  color: var(--brand-blue);
+  display: grid;
+  place-items: center;
+  font-size: calc(18px * var(--t));
+}
+.phone[data-form="tabletPortrait"] .s4-body {
+  gap: 24px;
+  padding: 8px 0;
+}
+.phone[data-form="tabletPortrait"] .s4-meu-hero {
+  width: 188px;
+  height: 188px;
+  border-radius: 46px;
+  box-shadow: 0 24px 52px rgba(32, 92, 175, 0.22), 0 0 0 18px rgba(59, 137, 245, 0.055);
+}
+.phone[data-form="tabletPortrait"] .s4-choices {
+  gap: 22px;
+}
+.phone[data-form="tabletPortrait"] .choice-card {
+  min-height: 204px;
+  padding: 26px 30px;
+  gap: 24px;
+  border-radius: 30px;
+}
+.phone[data-form="tabletPortrait"] .choice-ico {
+  width: 116px;
+  height: 116px;
+  border-radius: 28px;
+}
+.phone[data-form="tabletPortrait"] .choice-title {
+  font-size: 22px;
+  margin-bottom: 6px;
+}
+.phone[data-form="tabletPortrait"] .choice-sub {
+  font-size: 15.5px;
+}
+.phone[data-form="tabletPortrait"] .choice-arrow {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(49, 127, 231, 0.08);
+  color: var(--brand-blue);
+  display: grid;
+  place-items: center;
+}
+.phone[data-form="foldableSquare"] .screen-s5 .s5-pane,
+.phone[data-form="tabletPortrait"] .screen-s5 .s5-pane {
+  justify-content: space-between;
+}
+.phone[data-form="foldableSquare"] .radar-box,
+.phone[data-form="tabletPortrait"] .radar-box {
+  flex: 1;
+  height: auto;
+  min-height: 210px;
+  margin: 0;
+}
+.phone[data-form="foldableSquare"] .radar-core,
+.phone[data-form="tabletPortrait"] .radar-core {
+  width: clamp(140px, 19.5dvh, 200px);
+  height: clamp(140px, 19.5dvh, 200px);
+}
+.phone[data-form="foldableSquare"] .radar-ring,
+.phone[data-form="tabletPortrait"] .radar-ring {
+  width: clamp(180px, 25dvh, 256px);
+  height: clamp(180px, 25dvh, 256px);
+}
+.phone[data-form="foldableSquare"] .screen-s5.found .radar-ring,
+.phone[data-form="tabletPortrait"] .screen-s5.found .radar-ring {
+  width: clamp(204px, 28dvh, 288px);
+  height: clamp(204px, 28dvh, 288px);
+}
+.phone[data-form="foldableSquare"] .ble-card,
+.phone[data-form="tabletPortrait"] .ble-card {
+  padding: clamp(16px, 2.1dvh, 22px) calc(20px * var(--t));
+}
+.phone[data-form="foldableSquare"] .s5-pane-1 .s5-spacer,
+.phone[data-form="tabletPortrait"] .s5-pane-1 .s5-spacer {
+  flex: 0 0 clamp(12px, 2.2dvh, 26px);
+}
+.phone[data-form="foldableSquare"] #s5-2-title,
+.phone[data-form="tabletPortrait"] #s5-2-title {
+  margin-top: clamp(2px, 1.4dvh, 16px);
+}
+.phone[data-form="foldableSquare"] #s5-2-sub,
+.phone[data-form="tabletPortrait"] #s5-2-sub {
+  margin-bottom: clamp(12px, 2.2dvh, 26px);
+}
+.phone[data-form="foldableSquare"] .wifi-list,
+.phone[data-form="tabletPortrait"] .wifi-list {
+  gap: clamp(9px, 1.4dvh, 14px);
+  margin-bottom: clamp(14px, 2.2dvh, 24px);
+}
+.phone[data-form="foldableSquare"] .wifi-row,
+.phone[data-form="tabletPortrait"] .wifi-row {
+  padding: clamp(14px, 2dvh, 20px) calc(18px * var(--t));
+}
+.phone[data-form="foldableSquare"] .s5-pane-2 .s5-spacer,
+.phone[data-form="tabletPortrait"] .s5-pane-2 .s5-spacer {
+  flex: 1;
+}
+.phone[data-form="foldableSquare"] .ready-hero,
+.phone[data-form="tabletPortrait"] .ready-hero {
+  flex: 1;
+  padding: 0;
+}
+.phone[data-form="foldableSquare"] .ready-badge,
+.phone[data-form="tabletPortrait"] .ready-badge {
+  width: clamp(140px, 19.5dvh, 196px);
+  height: clamp(140px, 19.5dvh, 196px);
+}
+
+/* iPad / 平板横屏：S1–S5 双栏对称 Split-Stage（视觉重心 + 等比放大 + 零空白裂谷） */
+.phone[data-form="tabletLandscape"] .screen-s2.wiki {
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: calc(54px * var(--s));
+  padding: calc(32px * var(--s)) calc((100% - var(--split-w)) / 2);
+}
+.phone[data-form="tabletLandscape"] .screen-s2.wiki .wiki-sheet {
+  width: calc(430px * var(--s));
+  flex: none;
+}
+.phone[data-form="tabletLandscape"] .screen-s1 {
+  padding: calc(36px * var(--s)) calc((100% - var(--split-w)) / 2);
+  display: grid;
+  grid-template-columns: 0.84fr 1.16fr;
+  column-gap: calc(52px * var(--s));
+  align-content: center;
+}
+.phone[data-form="tabletLandscape"] .screen-s1 .s1-top {
+  display: contents;
+}
+.phone[data-form="tabletLandscape"] .screen-s1 .s1-header {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: end;
+  margin-bottom: calc(12px * var(--s));
+}
+.phone[data-form="tabletLandscape"] .screen-s1 .s1-mark {
+  width: calc(74px * var(--s));
+  height: calc(74px * var(--s));
+  border-radius: calc(20px * var(--s));
+}
+.phone[data-form="tabletLandscape"] .screen-s1 .s1-title {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: start;
+  margin-bottom: 0;
+  font-size: calc(30px * var(--t));
+}
+.phone[data-form="tabletLandscape"] .screen-s1 .s1-form {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: end;
+}
+.phone[data-form="tabletLandscape"] .screen-s1 .s1-bottom {
+  grid-column: 2;
+  grid-row: 3;
+  align-self: start;
+  margin-top: calc(14px * var(--s));
+}
+.phone[data-form="tabletLandscape"] .screen-profile {
+  padding: calc(34px * var(--s)) calc((100% - var(--split-w)) / 2);
+  display: grid;
+  grid-template-columns: 0.92fr 1.08fr;
+  column-gap: calc(52px * var(--s));
+  align-content: center;
+}
+.phone[data-form="tabletLandscape"] .screen-profile .s1-top,
+.phone[data-form="tabletLandscape"] .screen-profile .s1-form {
+  display: contents;
+}
+.phone[data-form="tabletLandscape"] #pf-title {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: end;
+  margin-bottom: calc(18px * var(--s));
+}
+.phone[data-form="tabletLandscape"] .screen-profile .s1-form > .field:first-child {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: start;
+}
+.phone[data-form="tabletLandscape"] #pf-tip {
+  grid-column: 1;
+  grid-row: 3;
+  align-self: start;
+}
+.phone[data-form="tabletLandscape"] .screen-profile .s1-form > .field:nth-child(2) {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: end;
+}
+.phone[data-form="tabletLandscape"] .screen-profile .s1-bottom {
+  grid-column: 2;
+  grid-row: 3;
+  align-self: start;
+  margin-top: calc(16px * var(--s));
+}
+.phone[data-form="tabletLandscape"] .screen-s4,
+.phone[data-form="tabletLandscape"] .screen-s5 {
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(14px * var(--s));
+  padding: 26px 44px 28px;
+}
+.phone[data-form="tabletLandscape"] .screen-s4 > *,
+.phone[data-form="tabletLandscape"] .screen-s5 > * {
+  width: min(100%, 980px);
+}
+.phone[data-form="tabletLandscape"] .screen-s4 .s4-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(16px, 2.5dvh, 26px);
+  padding: 4px 0;
+}
+.phone[data-form="tabletLandscape"] .screen-s4 .s4-hero {
+  flex: 1;
+  margin: 0;
+}
+.phone[data-form="tabletLandscape"] .screen-s4 .s4-meu-hero {
+  width: clamp(136px, 19.5dvh, 172px);
+  height: clamp(136px, 19.5dvh, 172px);
+  border-radius: clamp(34px, 4.8dvh, 42px);
+  box-shadow: 0 22px 48px rgba(32, 92, 175, 0.22), 0 0 0 16px rgba(59, 137, 245, 0.055);
+}
+.phone[data-form="tabletLandscape"] .screen-s4 .s4-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(18px * var(--s));
+  width: 100%;
+}
+.phone[data-form="tabletLandscape"] .screen-s4 .choice-card {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: clamp(276px, 43dvh, 364px);
+  padding: clamp(24px, 3.6dvh, 34px) calc(22px * var(--t));
+  border-radius: calc(26px * var(--t));
+  gap: clamp(14px, 2dvh, 18px);
+}
+.phone[data-form="tabletLandscape"] .screen-s4 .choice-ico {
+  width: clamp(104px, 15.5dvh, 136px);
+  height: clamp(104px, 15.5dvh, 136px);
+  border-radius: clamp(26px, 3.8dvh, 34px);
+}
+.phone[data-form="tabletLandscape"] .screen-s4 .choice-text {
+  flex: none;
+}
+.phone[data-form="tabletLandscape"] .screen-s4 .choice-title {
+  font-size: calc(18px * var(--t));
+  margin-bottom: 4px;
+}
+.phone[data-form="tabletLandscape"] .screen-s4 .choice-sub {
+  font-size: calc(13.5px * var(--t));
+}
+.phone[data-form="tabletLandscape"] .screen-s4 .choice-arrow {
+  width: calc(34px * var(--t));
+  height: calc(34px * var(--t));
+  border-radius: 50%;
+  background: rgba(49, 127, 231, 0.08);
+  color: var(--brand-blue);
+  display: grid;
+  place-items: center;
+  font-size: calc(18px * var(--t));
+}
+.phone[data-form="tabletLandscape"] .screen-s5 .s5-pane {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(244, 249, 255, 0.52) 100%);
+  border: 1px solid rgba(15, 35, 68, 0.065);
+  border-radius: 32px;
+  box-shadow: 0 18px 44px -12px rgba(18, 52, 105, 0.07), inset 0 1px 0 #ffffff;
+  padding: 34px 48px;
+}
+.phone[data-form="tabletLandscape"] .screen-s5 .s5-spacer {
+  display: none;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="1"] .s5-pane-1 {
+  display: grid;
+  grid-template-columns: 0.96fr 1.04fr;
+  column-gap: 52px;
+  align-content: center;
+  align-items: center;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="1"] .radar-box {
+  grid-column: 1;
+  grid-row: 1;
+  height: 290px;
+  margin: 0 0 12px;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="1"] .radar-core {
+  width: 184px;
+  height: 184px;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="1"] .radar-ring {
+  width: 236px;
+  height: 236px;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="1"].found .radar-ring {
+  width: 266px;
+  height: 266px;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="1"] #s5-1-title {
+  grid-column: 1;
+  grid-row: 2;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="1"] #s5-1-sub {
+  grid-column: 1;
+  grid-row: 3;
+  margin-bottom: 0;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="1"] .ble-card {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+  padding: 22px 24px;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="1"] .s5-actions {
+  grid-column: 2;
+  grid-row: 2 / span 2;
+  align-self: start;
+  margin-top: 20px;
+  gap: 14px;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="2"] .s5-pane-2 {
+  display: grid;
+  grid-template-columns: 1.04fr 0.96fr;
+  column-gap: 52px;
+  align-content: center;
+  align-items: start;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="2"] #s5-2-title {
+  grid-column: 1;
+  grid-row: 1;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="2"] #s5-2-sub {
+  grid-column: 1;
+  grid-row: 2;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="2"] .wifi-scan-head {
+  grid-column: 1;
+  grid-row: 3;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="2"] .wifi-list {
+  grid-column: 1;
+  grid-row: 4 / span 3;
+  gap: 12px;
+  margin-bottom: 0;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="2"] .wifi-row {
+  padding: 17px 20px;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="2"] .s1-form {
+  grid-column: 2;
+  grid-row: 3 / span 2;
+  align-self: start;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="2"] #s5-2-tip {
+  grid-column: 2;
+  grid-row: 5;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="2"] .s5-actions {
+  grid-column: 2;
+  grid-row: 6;
+  align-self: end;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="3"] .s5-pane-3 {
+  max-width: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="3"] .ready-hero {
+  flex: 1;
+  padding: 0;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="3"] .ready-badge {
+  width: 176px;
+  height: 176px;
+}
+.phone[data-form="tabletLandscape"] .screen-s5[data-s5="3"] .s5-actions {
+  width: min(100%, 440px);
+}
+.phone[data-form="foldableSquare"] .s3-fallback,
+.phone[data-form="tabletPortrait"] .s3-fallback,
+.phone[data-form="tabletLandscape"] .s3-fallback {
+  background-image: url("assets/s3-coastal-living-bg-wide.png");
+}
+body.embed-device .phone[data-form="foldableSquare"] .screen-s6,
+body.embed-device .phone[data-form="tabletPortrait"] .screen-s6,
+body.embed-device .phone[data-form="tabletLandscape"] .screen-s6 {
+  display: block;
+  background: #c8e3f5;
+}
+body.embed-device .phone[data-form="foldableSquare"] .s6-frame,
+body.embed-device .phone[data-form="tabletPortrait"] .s6-frame,
+body.embed-device .phone[data-form="tabletLandscape"] .s6-frame {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+  background: #c8e3f5;
+}
+.phone[data-form="foldableSquare"] .s3-replay-btn,
+.phone[data-form="tabletPortrait"] .s3-replay-btn,
+.phone[data-form="tabletLandscape"] .s3-replay-btn {
+  top: calc(24px * var(--s));
+  right: calc(24px * var(--s));
+}
+.phone[data-form="tabletLandscape"] .s3-reveal-ui {
+  left: 50%;
+  right: auto;
+  bottom: calc(16px * var(--s));
+  width: min(calc(100% - 80px), calc(560px * var(--s)));
+  gap: calc(9px * var(--t));
+  align-items: center;
+  transform: translateX(-50%) translateY(20px);
+}
+.phone[data-form="tabletLandscape"] .screen-s3.show-greeting .s3-reveal-ui {
+  transform: translateX(-50%) translateY(0);
+}
+.phone[data-form="tabletLandscape"] .s3-greet-card {
+  width: 100%;
+  padding: calc(11px * var(--t)) calc(22px * var(--t));
+  text-align: center;
+}
+.phone[data-form="tabletLandscape"] .s3-greet-head {
+  justify-content: center;
+}
+.phone[data-form="tabletLandscape"] .s3-next-btn {
+  width: min(100%, calc(340px * var(--s)));
+  height: calc(46px * var(--t));
+}
+</style>
+</head>
+<body>
+
+<div class="toolbar" role="region" aria-label="完整流程控制">
+  <div class="seg" role="group" aria-label="步骤直达">
+    <button type="button" id="nav-home" class="active">S0 启动</button>
+    <button type="button" id="nav-s1">S1 登录</button>
+    <button type="button" id="nav-s2">认识 meu</button>
+    <button type="button" id="nav-profile">基础信息</button>
+    <button type="button" id="nav-s3">小鲸</button>
+    <button type="button" id="nav-s4">S4 分流</button>
+    <button type="button" id="nav-s5">S5 配对</button>
+    <button type="button" id="nav-s6">S6 客厅</button>
+  </div>
+  <button type="button" class="btn-pill" id="btn-skip-s1" title="演示跳过登录，开屏后直连 meu">开屏直连 meu</button>
+  <div class="seg" role="group" aria-label="语种">
+    <button type="button" id="btn-zh" class="active">中文</button>
+    <button type="button" id="btn-en">English</button>
+  </div>
+  <button type="button" class="btn-pill" id="btn-replay">从头连播</button>
+</div>
+
+<main class="phone" id="phone" data-lang="zh" data-step="home">
+  <!-- S0-0：桌面点击启动 -->
+  <section class="screen screen-home" aria-label="桌面图标">
+    <button class="home-btn" id="btn-launch" type="button">
+      <span class="home-icon" aria-hidden="true"><img src="assets/aimeu-icon-1024.png" alt=""></span>
+      <span class="home-hint" id="home-hint">点击图标进入 Aimeu（完整连播）</span>
+    </button>
+  </section>
+
+  <!-- S0：1.45s 开屏动效 -->
+  <section class="screen screen-splash" aria-label="Aimeu 开屏" role="img">
+    <div class="launch-content">
+      <div class="launch-icon"><img src="assets/aimeu-icon-1024.png" alt=""></div>
+      <div class="brand" aria-hidden="true"><span class="brand-ai">Ai</span><img class="brand-meu" src="assets/aimeu-meu-lettering-tight.png" alt=""></div>
+    </div>
+  </section>
+
+  <!-- S1：登录与单勾选协议 -->
+  <section class="screen screen-s1" id="screen-s1" data-auth="email" aria-label="登录与协议">
+    <div class="s1-top">
+      <div class="s1-header">
+        <div class="s1-mark"><img src="assets/aimeu-icon-1024.png" alt=""></div>
+      </div>
+      <h1 class="s1-title" id="s1-title">欢迎来到 Aimeu</h1>
+
+      <div class="s1-form">
+        <label class="field">
+          <span class="field-label" id="lbl-account">邮箱</span>
+          <div class="input-wrap">
+            <input type="email" id="inp-account" placeholder="请输入邮箱" autocomplete="email">
+          </div>
+        </label>
+        <label class="field">
+          <span class="field-label" id="lbl-code">验证码</span>
+          <div class="input-wrap">
+            <input type="text" id="inp-code" inputmode="numeric" maxlength="6" placeholder="请输入 6 位验证码">
+            <button type="button" class="btn-otp" id="btn-otp">获取验证码</button>
+          </div>
+        </label>
+        <label class="field">
+          <span class="field-label" id="lbl-invite">邀请码</span>
+          <div class="input-wrap">
+            <input type="text" id="inp-invite" placeholder="请输入邀请码（新用户必填）">
+          </div>
+        </label>
+        <div class="s1-tip" id="s1-tip" role="status"></div>
+      </div>
+    </div>
+
+    <div class="s1-bottom">
+      <button type="button" class="btn-primary" id="btn-s1-next">登录</button>
+      <label class="consent-row" id="consent-row">
+        <input type="checkbox" id="chk-consent">
+        <span>
+          <span id="consent-prefix">我已阅读并同意</span>
+          <button type="button" class="consent-link" id="btn-terms">《用户协议与隐私及信息保护条款》</button>
+        </span>
+      </label>
+    </div>
+
+    <div class="sheet-modal" id="terms-modal" aria-hidden="true">
+      <div class="sheet-panel">
+        <h3 id="terms-title">用户协议与隐私及信息保护条款</h3>
+        <p id="terms-body">本单勾选涵盖《用户服务协议》《隐私政策》及《敏感信息与体验优化条款》（含个性化适配、服务质量评估与模型体验改进说明），确认后一次性完成协议存证。</p>
+        <button type="button" class="btn-primary" id="btn-terms-close">我知道了</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 基础信息（称呼 + 年月日滑动选择） -->
+  <section class="screen screen-profile" id="screen-profile" aria-label="基础信息">
+    <div class="s1-top">
+      <h1 class="s1-title" id="pf-title">先认识一下你</h1>
+
+      <div class="s1-form">
+        <label class="field">
+          <span class="field-label" id="lbl-name">怎么称呼你</span>
+          <div class="input-wrap pf-input-wrap">
+            <input type="text" id="inp-name" maxlength="10" placeholder="输入你的昵称（1–10 字）">
+            <span class="pf-name-count" id="pf-name-count">0/10</span>
+          </div>
+        </label>
+
+        <div class="field">
+          <div class="pf-label-row">
+            <span class="field-label" id="lbl-age">出生日期</span>
+            <span class="pf-date-pill" id="pf-date-pill">2000 年 01 月 01 日</span>
+          </div>
+          <div class="wheel-open">
+            <div class="wheel-cols-head" aria-hidden="true">
+              <span id="wh-year">年份</span>
+              <span id="wh-month">月份</span>
+              <span id="wh-day">日期</span>
+            </div>
+            <div class="wheel-picker" id="wheel-picker" role="group" aria-label="出生日期滑动选择">
+              <div class="wheel-band" aria-hidden="true"></div>
+              <div class="wheel-col" id="wheel-year" aria-label="年"></div>
+              <div class="wheel-col" id="wheel-month" aria-label="月"></div>
+              <div class="wheel-col" id="wheel-day" aria-label="日"></div>
+            </div>
+          </div>
+        </div>
+        <div class="s1-tip" id="pf-tip" role="status"></div>
+      </div>
+    </div>
+
+    <div class="s1-bottom">
+      <button type="button" class="btn-primary" id="btn-pf-next">继续</button>
+    </div>
+  </section>
+
+  <!-- S2：认识 meu -->
+  <section class="screen screen-s2" id="screen-s2" role="button" tabindex="0" aria-label="认识 meu：点击触发 Wink 与卡片">
+    <div class="stage-anchor">
+      <div class="mascot-stage">
+        <div class="ripple" aria-hidden="true"></div>
+        <div class="aura-bubble" aria-hidden="true"></div>
+        <div class="meu-figure" role="img" aria-label="meu 吉祥物">
+          <img src="assets/meu-body-clean.png" alt="">
+          <svg class="meu-eyes" viewBox="0 0 816 591" aria-hidden="true">
+            <g class="eye eye-l" transform="rotate(-5 321 240)">
+              <ellipse cx="321" cy="240" rx="48" ry="64" fill="#022354"/>
+              <circle cx="337" cy="212" r="16" fill="#ffffff"/>
+            </g>
+            <g class="eye eye-r-open" transform="rotate(-4 530 251)">
+              <ellipse cx="530" cy="251" rx="48" ry="65" fill="#022354"/>
+              <circle cx="545" cy="222" r="16" fill="#ffffff"/>
+            </g>
+            <path class="wink-arc" d="M 480 264 Q 530 214 580 260" fill="none" stroke="#022354" stroke-width="26" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+      <img class="meu-wordmark" src="assets/aimeu-meu-lettering-tight.png" alt="meu">
+    </div>
+
+    <div class="hero-copy">
+      <h1 class="slogan" id="copy-slogan">
+        <span class="slogan-lead" id="copy-lead">听见你</span>
+        <span class="slogan-sub" id="copy-sub">更懂自己</span>
+      </h1>
+    </div>
+
+    <section class="wiki-sheet" id="wiki-sheet" aria-label="来自 meu 的消息">
+      <div class="wiki-body" id="wiki-body">
+        <div class="chat-topbar">
+          <div class="chat-peer">
+            <span class="chat-dot" aria-hidden="true"></span>
+            <h2 class="wiki-title" id="wiki-title">你好，我是 meu</h2>
+          </div>
+          <p class="wiki-kicker" id="wiki-kicker">AIMEU</p>
+        </div>
+        <div class="chat-thread" id="chat-thread">
+          <div class="chat-row">
+            <div class="chat-avatar" aria-hidden="true"><img src="assets/aimeu-icon-1024.png" alt=""></div>
+            <p class="chat-bubble" id="w-p1">我是 Aimeu 的吉祥物 meu。比起呆在手机屏幕里，我们更想把这份陪伴，真正带到你的身边。</p>
+          </div>
+          <div class="chat-row cont">
+            <p class="chat-bubble" id="w-p2">我们一直相信，被好好听见本身就有力量——陪在你身边，也正是为了让你更好地做自己。</p>
+          </div>
+          <div class="chat-row cont">
+            <p class="chat-bubble core" id="w-core">我已经介绍完自己啦，现在让我先认识你吧。</p>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="wiki-cta" id="btn-wiki-next">继续</button>
+    </section>
+  </section>
+
+  <!-- S3：认识第一个手办角色「小鲸」（Three.js 光影海景 + 治愈日系立绘） -->
+  <section class="screen screen-s3" id="screen-s3" role="button" tabindex="0" aria-label="认识小鲸：轻点屏幕继续" aria-live="polite">
+    <canvas class="s3-canvas" id="s3-canvas"></canvas>
+    <div class="s3-fallback" id="s3-fallback" hidden></div>
+    <button type="button" class="s3-replay-btn" id="btn-s3-replay">重播出场</button>
+
+    <div class="s3-act1-copy" id="s3-act1-copy">
+      <p class="s3-art-lead" id="s3-art-lead">今天，认识你的新朋友</p>
+      <p class="s3-art-name" id="s3-art-name">小鲸</p>
+    </div>
+
+    <div class="s3-reveal-ui" id="s3-reveal-ui">
+      <div class="s3-greet-card">
+        <div class="s3-greet-head">
+          <span class="s3-greet-dot" aria-hidden="true"></span>
+          <span class="s3-name-tag" id="s3-name-tag">小鲸</span>
+        </div>
+        <p class="s3-greet-text" id="s3-greet-text">终于见面啦！我是小鲸——以后想说的话，我都在这里认真听。</p>
+      </div>
+      <button type="button" class="s3-next-btn" id="btn-s3-next">继续</button>
+    </div>
+  </section>
+
+  <!-- S4：是否有手办分流 -->
+  <section class="screen screen-s4" id="screen-s4" aria-live="polite">
+    <div class="flow-topbar">
+      <button type="button" class="flow-back" id="btn-s4-back">‹ 返回</button>
+    </div>
+    <div class="s4-body">
+      <div class="s4-hero">
+        <div class="s4-meu-hero"><img src="assets/aimeu-icon-1024.png" alt="Aimeu"></div>
+      </div>
+      <div class="s4-choices">
+        <button type="button" class="choice-card" id="btn-s4-has-figure">
+          <span class="choice-ico" aria-hidden="true"><img src="assets/xiaojing-s5-fists-hd.png" alt=""></span>
+          <span class="choice-text">
+            <span class="choice-title" id="s4-opt1-title">我有小鲸手办</span>
+            <span class="choice-sub" id="s4-opt1-sub">配对连接</span>
+          </span>
+          <span class="choice-arrow" aria-hidden="true">›</span>
+        </button>
+        <button type="button" class="choice-card" id="btn-s4-no-figure">
+          <span class="choice-ico" aria-hidden="true"><img src="assets/xiaojing-s4-welcome-hd.png" alt=""></span>
+          <span class="choice-text">
+            <span class="choice-title" id="s4-opt2-title">暂时没有手办</span>
+            <span class="choice-sub" id="s4-opt2-sub">进入客厅</span>
+          </span>
+          <span class="choice-arrow" aria-hidden="true">›</span>
+        </button>
+      </div>
+    </div>
+    <div></div>
+  </section>
+
+  <!-- S5：≤ 3 步极简连接手办 -->
+  <section class="screen screen-s5" id="screen-s5" data-s5="1" aria-live="polite">
+    <div>
+      <div class="flow-topbar">
+        <button type="button" class="flow-back" id="btn-s5-back">‹ 上一步</button>
+        <span class="next-badge" id="s5-step-badge">1 / 3</span>
+      </div>
+      <div class="s5-progress" aria-hidden="true">
+        <span class="s5-prog-seg done" id="s5-seg-1"></span>
+        <span class="s5-prog-seg" id="s5-seg-2"></span>
+        <span class="s5-prog-seg" id="s5-seg-3"></span>
+      </div>
+    </div>
+
+    <!-- S5-1：按一下小鲸头部 -->
+    <div class="s5-pane s5-pane-1">
+      <div class="radar-box" aria-hidden="true">
+        <span class="radar-ring"></span>
+        <span class="radar-ring r2"></span>
+        <span class="radar-ring r3"></span>
+        <div class="radar-core"><img src="assets/xiaojing-s5-fists-hd.png" alt="小鲸"></div>
+      </div>
+      <h2 class="s5-head" id="s5-1-title">按一下小鲸的头部</h2>
+      <p class="s5-sub" id="s5-1-sub">听到提示音后点下一步</p>
+      <div class="ble-card" id="s5-ble-card" role="button" tabindex="0">
+        <span class="ble-id" id="s5-ble-name">正在搜寻小鲸…</span>
+        <span class="ble-pill" id="s5-ble-pill">扫描中</span>
+      </div>
+      <div class="s5-spacer"></div>
+      <div class="s5-actions">
+        <button type="button" class="btn-glass-ios" id="btn-s5-1-next" disabled>下一步</button>
+        <button type="button" class="btn-link-muted" id="btn-s5-skip">进入客厅</button>
+      </div>
+    </div>
+
+    <!-- S5-2：自动扫描附近 Wi-Fi 选择连接（不再二次按手办） -->
+    <div class="s5-pane s5-pane-2">
+      <h2 class="s5-head" id="s5-2-title">选择附近的网络</h2>
+      <p class="s5-sub" id="s5-2-sub">选好网络后输入密码连接</p>
+      <div class="wifi-scan-head">
+        <span id="wifi-scan-label">附近网络</span>
+        <button type="button" class="wifi-rescan" id="btn-wifi-rescan">重新扫描</button>
+      </div>
+      <div class="wifi-list" id="wifi-list" role="listbox" aria-label="附近网络">
+        <button type="button" class="wifi-row selected" data-ssid="Home-WiFi" role="option" aria-selected="true">
+          <span class="wifi-name">Home-WiFi</span>
+          <svg class="wifi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0M12 19.5h.01"/></svg>
+        </button>
+        <button type="button" class="wifi-row" data-ssid="Study-Net" role="option" aria-selected="false">
+          <span class="wifi-name">Study-Net</span>
+          <svg class="wifi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0M12 19.5h.01"/></svg>
+        </button>
+        <button type="button" class="wifi-row" data-ssid="iPhone" role="option" aria-selected="false">
+          <span class="wifi-name">iPhone 热点</span>
+          <svg class="wifi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0M12 19.5h.01"/></svg>
+        </button>
+      </div>
+      <div class="s1-form">
+        <label class="field" id="wifi-pass-field">
+          <span class="field-label" id="lbl-wifi-pass">密码</span>
+          <div class="input-wrap"><input type="password" id="inp-wifi-pass" value="••••••••" placeholder="输入网络密码"></div>
+        </label>
+      </div>
+      <div class="s1-tip" id="s5-2-tip" role="status"></div>
+      <div class="s5-spacer"></div>
+      <div class="s5-actions">
+        <button type="button" class="btn-glass-ios" id="btn-s5-pair">连接</button>
+      </div>
+    </div>
+
+    <!-- S5-3：完成 -->
+    <div class="s5-pane s5-pane-3">
+      <div class="ready-hero">
+        <div class="ready-badge">
+          <img src="assets/dock-avatar-2.png" alt="">
+          <span class="ready-ok" aria-hidden="true">✓</span>
+        </div>
+        <h2 class="s5-head" id="s5-3-title">小鲸连好啦</h2>
+        <p class="s5-sub" id="s5-3-sub">按住小鲸头部就能和她对话</p>
+      </div>
+      <div class="s5-actions">
+        <button type="button" class="btn-glass-ios" id="btn-s5-enter">进入客厅</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- S6：正式日常客厅 -->
+  <section class="screen screen-s6" id="screen-s6" aria-label="S6 日常客厅">
+    <iframe class="s6-frame" id="s6-frame" title="S6 日常客厅"></iframe>
+  </section>
+</main>
+
+<script type="module">
+import { XiaojingS3Stage } from './s3-xiaojing-stage.mjs';
+const COPY = {
+  zh: {
+    navHome: 'S0 启动',
+    navS1: 'S1 登录',
+    navS2: '认识 meu',
+    navProfile: '基础信息',
+    navS3: '小鲸',
+    navS4: 'S4 分流',
+    navS5: 'S5 配对',
+    navS6: 'S6 客厅',
+    skipBtn: '开屏直连 meu',
+    replayBtn: '从头连播',
+    homeHint: '点击图标进入 Aimeu（完整连播）',
+    s1Title: '欢迎来到 Aimeu',
+    tabEmail: '邮箱',
+    tabPhone: '手机号',
+    tabPhoneBadge: '内测未开',
+    errPhoneBeta: '内测暂未开放手机号登录，请使用邮箱登录',
+    lblEmail: '邮箱',
+    lblPhone: '手机号',
+    phEmail: '请输入邮箱',
+    phPhone: '请输入手机号',
+    lblCode: '验证码',
+    phCode: '请输入 6 位验证码',
+    otpBtn: '获取验证码',
+    lblInvite: '邀请码',
+    phInvite: '请输入邀请码（新用户必填）',
+    s1Next: '登录',
+    consentPrefix: '我已阅读并同意',
+    termsLink: '《用户协议与隐私及信息保护条款》',
+    termsTitle: '用户协议与隐私及信息保护条款',
+    termsBody: '本单勾选涵盖《用户服务协议》《隐私政策》及《敏感信息与体验优化条款》（含个性化适配、服务质量评估与模型体验改进说明），确认后一次性完成协议存证。',
+    termsClose: '我知道了',
+    errConsent: '请先勾选同意协议条款',
+    errEmail: '请填写邮箱与验证码',
+    errPhone: '请填写手机号与验证码',
+    pfTitle: '先认识一下你',
+    lblName: '怎么称呼你',
+    phName: '输入你的昵称（1–10 字）',
+    lblAge: '出生日期',
+    whYear: '年份',
+    whMonth: '月份',
+    whDay: '日期',
+    pfNext: '继续',
+    errName: '请填写怎么称呼你',
+    lead: '听见你',
+    sub: '更懂自己',
+    wikiKicker: 'AIMEU',
+    wikiTitle: '你好，我是 meu',
+    wP1: '我是 Aimeu 的吉祥物 meu。比起呆在手机屏幕里，我们更想把这份陪伴，真正带到你的身边。',
+    wP2: '我们一直相信，被好好听见本身就有力量——陪在你身边，也正是为了让你更好地做自己。',
+    wCore: '我已经介绍完自己啦，现在让我先认识你吧。',
+    wikiCta: '继续',
+    s3ArtLead: '今天，认识你的新朋友',
+    s3ArtName: '小鲸',
+    s3NameTag: '小鲸',
+    s3Greet: '终于见面啦！我是小鲸——以后想说的话，我都在这里认真听。',
+    s3Replay: '重播出场',
+    s3Next: '继续',
+    s4Back: '‹ 返回',
+    s4Opt1Title: '我有小鲸手办',
+    s4Opt1Sub: '配对连接',
+    s4Opt2Title: '暂时没有手办',
+    s4Opt2Sub: '进入客厅',
+    s5Back: '‹ 上一步',
+    s5_1Title: '按一下小鲸的头部',
+    s5_1Sub: '听到提示音后点下一步',
+    bleScanning: '正在搜寻小鲸…',
+    bleScanningPill: '扫描中',
+    bleFound: '小鲸手办',
+    bleFoundPill: '已发现',
+    s5_1Next: '下一步',
+    s5Skip: '进入客厅',
+    s5_2Title: '选择附近的网络',
+    s5_2Sub: '选好网络后输入密码连接',
+    wifiScanLabel: '附近网络',
+    wifiRescan: '重新扫描',
+    wifiScanning: '扫描中…',
+    lblWifiPass: '密码',
+    phWifiPass: '输入网络密码',
+    errSsid: '请先选择一个网络',
+    s5Pair: '连接',
+    s5Pairing: '连接中…',
+    s5_3Title: '小鲸连好啦',
+    s5_3Sub: '按住小鲸头部就能和她对话',
+    s5Enter: '进入客厅'
+  },
+  en: {
+    navHome: 'S0 Launch',
+    navS1: 'S1 Sign In',
+    navS2: 'Meet meu',
+    navProfile: 'Profile',
+    navS3: 'Xiaojing',
+    navS4: 'S4 Setup',
+    navS5: 'S5 Pair',
+    navS6: 'S6 Room',
+    skipBtn: 'Skip to meu',
+    replayBtn: 'Replay All',
+    homeHint: 'Tap icon to launch Aimeu (Full Preview)',
+    s1Title: 'Welcome to Aimeu',
+    tabEmail: 'Email',
+    tabPhone: 'Phone',
+    tabPhoneBadge: 'Beta N/A',
+    errPhoneBeta: 'Phone sign-in opens after beta; please sign in with Email.',
+    lblEmail: 'Email',
+    lblPhone: 'Phone Number',
+    phEmail: 'Enter your email',
+    phPhone: 'Enter your phone number',
+    lblCode: 'Verification Code',
+    phCode: 'Enter 6-digit code',
+    otpBtn: 'Send Code',
+    lblInvite: 'Invite Code',
+    phInvite: 'Enter invite code (new users)',
+    s1Next: 'Sign In',
+    consentPrefix: 'I have read and agree to the ',
+    termsLink: 'Terms & Privacy Policy',
+    termsTitle: 'Terms & Privacy Policy',
+    termsBody: 'Single confirmation covers the Terms of Service, Privacy Policy, and Sensitive Data & Experience Improvement terms (including personalization, quality evaluation, and model improvement).',
+    termsClose: 'Got it',
+    errConsent: 'Please check the agreement box first',
+    errEmail: 'Please enter email and verification code',
+    errPhone: 'Please enter phone number and verification code',
+    pfTitle: 'Nice to meet you',
+    lblName: 'What should we call you?',
+    phName: 'Enter your name (1–10 chars)',
+    lblAge: 'Date of Birth',
+    whYear: 'Year',
+    whMonth: 'Month',
+    whDay: 'Day',
+    pfNext: 'Continue',
+    errName: 'Please enter what to call you',
+    lead: 'Heard.',
+    sub: 'Truly understood.',
+    wikiKicker: 'AIMEU',
+    wikiTitle: "Hi, I'm meu.",
+    wP1: "I'm meu, Aimeu's mascot. Rather than staying inside a screen, we want to bring real company right beside you.",
+    wP2: 'We believe being truly heard has a quiet strength—standing beside you so you can be more deeply yourself.',
+    wCore: 'Now that you know me, let me get to know you first.',
+    wikiCta: 'Continue',
+    s3ArtLead: 'Meet your new friend today',
+    s3ArtName: 'Xiaojing',
+    s3NameTag: 'Xiaojing',
+    s3Greet: "So glad we finally meet! I'm Xiaojing—whenever you have something on your mind, I'm here to listen.",
+    s3Replay: 'Replay',
+    s3Next: 'Continue',
+    s4Back: '‹ Back',
+    s4Opt1Title: 'I have a Xiaojing figure',
+    s4Opt1Sub: 'Connect',
+    s4Opt2Title: 'No figure yet',
+    s4Opt2Sub: 'Enter Living Room',
+    s5Back: '‹ Back',
+    s5_1Title: "Press Xiaojing's head",
+    s5_1Sub: 'Tap Next after the chime',
+    bleScanning: 'Looking for Xiaojing…',
+    bleScanningPill: 'Scanning',
+    bleFound: 'Xiaojing Figure',
+    bleFoundPill: 'Found',
+    s5_1Next: 'Next',
+    s5Skip: 'Enter Living Room',
+    s5_2Title: 'Choose a network',
+    s5_2Sub: 'Select Wi-Fi and enter password to connect',
+    wifiScanLabel: 'Nearby Networks',
+    wifiRescan: 'Rescan',
+    wifiScanning: 'Scanning…',
+    lblWifiPass: 'Password',
+    phWifiPass: 'Enter password',
+    errSsid: 'Please choose a network first',
+    s5Pair: 'Connect',
+    s5Pairing: 'Connecting…',
+    s5_3Title: 'All connected',
+    s5_3Sub: "Hold Xiaojing's head to talk with her",
+    s5Enter: 'Enter Living Room'
+  }
+};
+
+const phone = document.getElementById('phone');
+const screenS2 = document.getElementById('screen-s2');
+const screenS3 = document.getElementById('screen-s3');
+const s3Canvas = document.getElementById('s3-canvas');
+const s3Fallback = document.getElementById('s3-fallback');
+const btnS3Replay = document.getElementById('btn-s3-replay');
+const btnS3Next = document.getElementById('btn-s3-next');
+const btnS4Back = document.getElementById('btn-s4-back');
+const btnS4HasFigure = document.getElementById('btn-s4-has-figure');
+const btnS4NoFigure = document.getElementById('btn-s4-no-figure');
+const screenS5 = document.getElementById('screen-s5');
+const btnS5Back = document.getElementById('btn-s5-back');
+const s5StepBadge = document.getElementById('s5-step-badge');
+const s5Seg1 = document.getElementById('s5-seg-1');
+const s5Seg2 = document.getElementById('s5-seg-2');
+const s5Seg3 = document.getElementById('s5-seg-3');
+const s5BleCard = document.getElementById('s5-ble-card');
+const s5BleName = document.getElementById('s5-ble-name');
+const s5BlePill = document.getElementById('s5-ble-pill');
+const btnS5_1Next = document.getElementById('btn-s5-1-next');
+const btnS5Skip = document.getElementById('btn-s5-skip');
+const wifiList = document.getElementById('wifi-list');
+const wifiScanLabel = document.getElementById('wifi-scan-label');
+const btnWifiRescan = document.getElementById('btn-wifi-rescan');
+const inpWifiPass = document.getElementById('inp-wifi-pass');
+const s5_2Tip = document.getElementById('s5-2-tip');
+const btnS5Pair = document.getElementById('btn-s5-pair');
+const btnS5Enter = document.getElementById('btn-s5-enter');
+const s6Frame = document.getElementById('s6-frame');
+const btnLaunch = document.getElementById('btn-launch');
+const btnSkipS1 = document.getElementById('btn-skip-s1');
+const btnReplay = document.getElementById('btn-replay');
+const btnZh = document.getElementById('btn-zh');
+const btnEn = document.getElementById('btn-en');
+const navBtns = {
+  home: document.getElementById('nav-home'),
+  s1: document.getElementById('nav-s1'),
+  profile: document.getElementById('nav-profile'),
+  s2: document.getElementById('nav-s2'),
+  s3: document.getElementById('nav-s3'),
+  s4: document.getElementById('nav-s4'),
+  s5: document.getElementById('nav-s5'),
+  s6: document.getElementById('nav-s6')
+};
+
+const screenS1 = document.getElementById('screen-s1');
+const lblAccount = document.getElementById('lbl-account');
+const inpAccount = document.getElementById('inp-account');
+const inpInvite = document.getElementById('inp-invite');
+const inpCode = document.getElementById('inp-code');
+const btnOtp = document.getElementById('btn-otp');
+const chkConsent = document.getElementById('chk-consent');
+const consentRow = document.getElementById('consent-row');
+const s1Tip = document.getElementById('s1-tip');
+const btnS1Next = document.getElementById('btn-s1-next');
+const btnTerms = document.getElementById('btn-terms');
+const termsModal = document.getElementById('terms-modal');
+const btnTermsClose = document.getElementById('btn-terms-close');
+const inpName = document.getElementById('inp-name');
+const pfNameCount = document.getElementById('pf-name-count');
+const pfDatePill = document.getElementById('pf-date-pill');
+const wheelYear = document.getElementById('wheel-year');
+const wheelMonth = document.getElementById('wheel-month');
+const wheelDay = document.getElementById('wheel-day');
+const pfTip = document.getElementById('pf-tip');
+const btnPfNext = document.getElementById('btn-pf-next');
+const btnWikiNext = document.getElementById('btn-wiki-next');
+const wikiBody = document.getElementById('wiki-body');
+
+let skipS1 = false;
+let postLoginTarget = null;
+let birthDate = { year: 2000, month: 1, day: 1 };
+let selectedAge = 'adult';
+let userName = '';
+let s5SubStep = 1;
+let selectedSsid = 'Home-WiFi';
+let s5Found = false;
+let s5ScanTimer = null;
+let s5WifiTimer = null;
+let s5PairTimer = null;
+let figureConnected = false;
+let splashTimer = null;
+let s2ReadyTimer = null;
+let s3GreetTimer = null;
+let otpTimer = null;
+let curLang = 'zh';
+let studioSafeTop = Number(new URLSearchParams(location.search).get('safeTop')) || 0;
+
+const s3Stage = new XiaojingS3Stage({
+  container: screenS3,
+  canvas: s3Canvas,
+  onPhaseChange: (phase, immediate) => {
+    clearTimeout(s3GreetTimer);
+    if (phase === 'intro') {
+      screenS3.classList.remove('phase-reveal', 'show-greeting');
+      screenS3.classList.add('phase-intro');
+    } else if (phase === 'reveal') {
+      screenS3.classList.remove('phase-intro');
+      screenS3.classList.add('phase-reveal');
+      if (immediate) {
+        screenS3.classList.add('show-greeting');
+      } else {
+        s3GreetTimer = setTimeout(() => {
+          screenS3.classList.add('show-greeting');
+        }, 1050);
+      }
+    }
+  }
+});
+if (s3Stage.useFallback) {
+  s3Fallback.hidden = false;
+  s3Canvas.hidden = true;
+}
+window.__s3Stage = s3Stage;
+
+function getTodayParts() {
+  const now = new Date();
+  return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+}
+
+const MIN_YEAR = 1950;
+const YEARS = Array.from({ length: getTodayParts().year - MIN_YEAR + 1 }, (_, i) => MIN_YEAR + i);
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+let currentTypeScale = 1;
+
+function getWheelItemH(col) {
+  const firstH = col?.firstElementChild?.getBoundingClientRect().height;
+  return firstH && firstH > 10 ? firstH : (36 * currentTypeScale);
+}
+
+function daysInMonth(y, m) {
+  return new Date(y, m, 0).getDate();
+}
+
+function maxMonthForYear(year) {
+  const today = getTodayParts();
+  if (year > today.year) return 1;
+  return year === today.year ? today.month : 12;
+}
+
+function maxDayForYearMonth(year, month) {
+  const today = getTodayParts();
+  const baseMax = daysInMonth(year, month);
+  if (year > today.year || (year === today.year && month > today.month)) return 1;
+  if (year === today.year && month === today.month) return Math.min(baseMax, today.day);
+  return baseMax;
+}
+
+function clampBirthDate() {
+  const today = getTodayParts();
+  if (birthDate.year > today.year) birthDate.year = today.year;
+  if (birthDate.year < MIN_YEAR) birthDate.year = MIN_YEAR;
+  const maxM = maxMonthForYear(birthDate.year);
+  if (birthDate.month > maxM) birthDate.month = maxM;
+  if (birthDate.month < 1) birthDate.month = 1;
+  const maxD = maxDayForYearMonth(birthDate.year, birthDate.month);
+  if (birthDate.day > maxD) birthDate.day = maxD;
+  if (birthDate.day < 1) birthDate.day = 1;
+}
+
+function calcAgeBand(y, m, d) {
+  const now = new Date();
+  let age = now.getFullYear() - y;
+  if (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) age -= 1;
+  return age >= 18 ? 'adult' : age >= 14 ? '14to17' : 'under14';
+}
+
+function formatWheelLabel(type, val) {
+  if (curLang === 'zh') {
+    if (type === 'year') return `${val} 年`;
+    return `${String(val).padStart(2, '0')} ${type === 'month' ? '月' : '日'}`;
+  }
+  if (type === 'year') return String(val);
+  if (type === 'month') return MONTHS_EN[val - 1];
+  return String(val).padStart(2, '0');
+}
+
+function renderWheelCol(col, values, selectedVal, type) {
+  col.innerHTML = '';
+  for (const v of values) {
+    const el = document.createElement('div');
+    el.className = 'wheel-item' + (v === selectedVal ? ' active' : '');
+    el.dataset.val = String(v);
+    el.textContent = formatWheelLabel(type, v);
+    el.addEventListener('click', () => {
+      const idx = values.indexOf(v);
+      col.scrollTo({ top: idx * getWheelItemH(col), behavior: 'smooth' });
+      setWheelValue(type, v, type !== 'day');
+    });
+    col.appendChild(el);
+  }
+  const idx = Math.max(0, values.indexOf(selectedVal));
+  col.scrollTop = idx * getWheelItemH(col);
+}
+
+function updateActiveItems(col, val) {
+  for (const child of col.children) {
+    child.classList.toggle('active', Number(child.dataset.val) === val);
+  }
+}
+
+function setWheelValue(type, val, shouldSyncChildren = true) {
+  birthDate[type] = val;
+  clampBirthDate();
+  if (type === 'year' && shouldSyncChildren) {
+    const maxM = maxMonthForYear(birthDate.year);
+    const maxD = maxDayForYearMonth(birthDate.year, birthDate.month);
+    renderWheelCol(wheelMonth, Array.from({ length: maxM }, (_, i) => i + 1), birthDate.month, 'month');
+    renderWheelCol(wheelDay, Array.from({ length: maxD }, (_, i) => i + 1), birthDate.day, 'day');
+  } else if (type === 'month' && shouldSyncChildren) {
+    const maxD = maxDayForYearMonth(birthDate.year, birthDate.month);
+    renderWheelCol(wheelDay, Array.from({ length: maxD }, (_, i) => i + 1), birthDate.day, 'day');
+  }
+  updateActiveItems(wheelYear, birthDate.year);
+  updateActiveItems(wheelMonth, birthDate.month);
+  updateActiveItems(wheelDay, birthDate.day);
+  updateDatePill();
+  selectedAge = calcAgeBand(birthDate.year, birthDate.month, birthDate.day);
+}
+
+function updateDatePill() {
+  const mStr = String(birthDate.month).padStart(2, '0');
+  const dStr = String(birthDate.day).padStart(2, '0');
+  pfDatePill.textContent = curLang === 'zh'
+    ? `${birthDate.year} 年 ${mStr} 月 ${dStr} 日`
+    : `${MONTHS_EN[birthDate.month - 1]} ${dStr}, ${birthDate.year}`;
+}
+
+function bindWheelScroll(col, getValues, type) {
+  let snapTimer = null;
+  col.addEventListener('scroll', () => {
+    clearTimeout(snapTimer);
+    snapTimer = setTimeout(() => {
+      const values = getValues();
+      const idx = Math.min(values.length - 1, Math.max(0, Math.round(col.scrollTop / getWheelItemH(col))));
+      const nextVal = values[idx];
+      if (nextVal !== birthDate[type]) {
+        setWheelValue(type, nextVal, type !== 'day');
+      }
+    }, 65);
+  });
+}
+
+function syncWheels() {
+  clampBirthDate();
+  const maxM = maxMonthForYear(birthDate.year);
+  const maxD = maxDayForYearMonth(birthDate.year, birthDate.month);
+  renderWheelCol(wheelYear, YEARS, birthDate.year, 'year');
+  renderWheelCol(wheelMonth, Array.from({ length: maxM }, (_, i) => i + 1), birthDate.month, 'month');
+  renderWheelCol(wheelDay, Array.from({ length: maxD }, (_, i) => i + 1), birthDate.day, 'day');
+  updateDatePill();
+  selectedAge = calcAgeBand(birthDate.year, birthDate.month, birthDate.day);
+}
+
+function clearFlowTimers() {
+  clearTimeout(splashTimer);
+  clearTimeout(s2ReadyTimer);
+  clearTimeout(s3GreetTimer);
+  clearTimeout(s5ScanTimer);
+  clearTimeout(s5WifiTimer);
+  clearTimeout(s5PairTimer);
+}
+
+function setNavActive(step) {
+  const activeKey = step === 'splash' ? 'home' : step;
+  for (const [k, btn] of Object.entries(navBtns)) {
+    btn.classList.toggle('active', k === activeKey);
+  }
+}
+
+function resetS2() {
+  screenS2.classList.remove('animate', 'ready', 'wiki');
+  void screenS2.offsetWidth;
+}
+
+function playS2() {
+  clearTimeout(s2ReadyTimer);
+  resetS2();
+  screenS2.classList.add('animate');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  s2ReadyTimer = setTimeout(() => {
+    screenS2.classList.add('ready');
+  }, reduced ? 80 : 1220);
+}
+
+function stopS3() {
+  clearTimeout(s3GreetTimer);
+  s3Stage.stop();
+  screenS3.classList.remove('phase-intro', 'phase-reveal', 'show-greeting');
+}
+
+function playS3() {
+  stopS3();
+  applyPersonalizedCopy();
+  s3Stage.start();
+}
+
+function setS5Step(n) {
+  s5SubStep = n;
+  screenS5.dataset.s5 = String(n);
+  s5StepBadge.textContent = `${n} / 3`;
+  s5Seg1.classList.toggle('done', n >= 1);
+  s5Seg2.classList.toggle('done', n >= 2);
+  s5Seg3.classList.toggle('done', n >= 3);
+  if (n === 1) {
+    startBleScan();
+  } else if (n === 2) {
+    scanWifiList();
+  }
+}
+
+function startBleScan() {
+  clearTimeout(s5ScanTimer);
+  s5Found = false;
+  screenS5.classList.remove('found');
+  btnS5_1Next.disabled = true;
+  const c = COPY[curLang];
+  s5BleName.textContent = c.bleScanning;
+  s5BlePill.textContent = c.bleScanningPill;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  s5ScanTimer = setTimeout(() => {
+    s5Found = true;
+    screenS5.classList.add('found');
+    btnS5_1Next.disabled = false;
+    const lc = COPY[curLang];
+    s5BleName.textContent = lc.bleFound;
+    s5BlePill.textContent = lc.bleFoundPill;
+  }, reduced ? 80 : 850);
+}
+
+function scanWifiList() {
+  clearTimeout(s5WifiTimer);
+  const c = COPY[curLang];
+  wifiScanLabel.textContent = c.wifiScanning;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  s5WifiTimer = setTimeout(() => {
+    wifiScanLabel.textContent = COPY[curLang].wifiScanLabel;
+  }, reduced ? 60 : 500);
+}
+
+function loadS6Frame() {
+  const email = (inpAccount?.value || '').trim();
+  const birthStr = `${birthDate.year}-${String(birthDate.month).padStart(2, '0')}-${String(birthDate.day).padStart(2, '0')}`;
+  const nextUrl = `index.html?embed=1&v=20261207o&safeTop=${studioSafeTop}&connected=${figureConnected ? 1 : 0}&name=${encodeURIComponent(userName || '')}&birth=${encodeURIComponent(birthStr)}&age=${encodeURIComponent(selectedAge || 'adult')}&email=${encodeURIComponent(email)}&lang=${curLang}`;
+  if (s6Frame.getAttribute('src') !== nextUrl) {
+    s6Frame.setAttribute('src', nextUrl);
+  }
+}
+
+function detectFormFactor(w, h) {
+  const aspect = w / h;
+  if (w >= 860 && aspect > 1.15) return 'tabletLandscape';
+  if (Math.min(w, h) >= 480 && aspect >= 0.78 && aspect <= 1.25) return 'foldableSquare';
+  if (w >= 720 && w >= h) return 'tabletLandscape';
+  if (w >= 640) return 'tabletPortrait';
+  if (w <= 375 || h < 700) return 'compactPhone';
+  if (w >= 415) return 'largePhone';
+  return 'standardPhone';
+}
+
+function computeFluidScales(w, h, form) {
+  let s = 1;
+  if (form === 'tabletLandscape') {
+    s = Math.min(1.48, Math.max(1.10, Math.min(w / 900, h / 630)));
+  } else if (form === 'foldableSquare' || form === 'tabletPortrait') {
+    s = Math.min(1.52, Math.max(1.05, Math.min(w / 560, h / 650)));
+  } else {
+    s = Math.min(1.14, Math.max(0.86, Math.min(w / 393, h / 750)));
+  }
+  const t = 1 + (s - 1) * 0.68;
+  return {
+    s,
+    t,
+    colW: Math.round(430 * s),
+    splitW: Math.round(Math.min(Math.max(w - 64, 320), 740 * s)),
+  };
+}
+
+function realignWheelScroll() {
+  const alignCol = (col, val) => {
+    if (!col) return;
+    const items = [...col.children];
+    const idx = items.findIndex((c) => Number(c.dataset.val) === val);
+    if (idx >= 0) col.scrollTop = idx * getWheelItemH(col);
+  };
+  alignCol(wheelYear, birthDate.year);
+  alignCol(wheelMonth, birthDate.month);
+  alignCol(wheelDay, birthDate.day);
+}
+
+function syncAdaptiveFormFactor() {
+  const w = Math.max(phone.clientWidth || window.innerWidth, 320);
+  const h = Math.max(phone.clientHeight || window.innerHeight, 560);
+  const form = detectFormFactor(w, h);
+  const scales = computeFluidScales(w, h, form);
+  currentTypeScale = scales.t;
+  phone.dataset.form = form;
+  phone.style.setProperty('--s', scales.s.toFixed(4));
+  phone.style.setProperty('--t', scales.t.toFixed(4));
+  phone.style.setProperty('--col-w', `${scales.colW}px`);
+  phone.style.setProperty('--split-w', `${scales.splitW}px`);
+  if (phone.dataset.step === 'profile') {
+    requestAnimationFrame(realignWheelScroll);
+  }
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage({
+      type: 'studio-state',
+      step: phone.dataset.step || 'home',
+      formFactor: form,
+      scale: Number(scales.s.toFixed(2)),
+      typeScale: Number(scales.t.toFixed(2)),
+      width: w,
+      height: h,
+      lang: curLang
+    }, '*');
+  }
+}
+
+if (typeof ResizeObserver === 'function') {
+  new ResizeObserver(() => {
+    syncAdaptiveFormFactor();
+    if (phone.dataset.step === 's3') s3Stage.resize();
+  }).observe(phone);
+}
+
+function goStep(step) {
+  clearFlowTimers();
+  termsModal.classList.remove('open');
+  phone.dataset.step = step;
+  document.body.dataset.step = step;
+  setNavActive(step);
+  syncAdaptiveFormFactor();
+  if (step === 's2') {
+    stopS3();
+    playS2();
+  } else if (step === 's3') {
+    resetS2();
+    playS3();
+  } else if (step === 'profile') {
+    stopS3();
+    resetS2();
+    requestAnimationFrame(syncWheels);
+  } else if (step === 's5') {
+    stopS3();
+    resetS2();
+    setS5Step(1);
+  } else if (step === 's6') {
+    stopS3();
+    resetS2();
+    loadS6Frame();
+  } else {
+    stopS3();
+    resetS2();
+  }
+}
+
+function startSplashSequence() {
+  clearFlowTimers();
+  resetS2();
+  postLoginTarget = null;
+  phone.dataset.step = 'splash';
+  setNavActive('home');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const duration = reduced ? 780 : 1380;
+  splashTimer = setTimeout(() => {
+    goStep(skipS1 ? 's2' : 's1');
+  }, duration);
+}
+
+function setAuthMode() {
+  const c = COPY[curLang];
+  lblAccount.textContent = c.lblEmail;
+  inpAccount.type = 'email';
+  inpAccount.autocomplete = 'email';
+  inpAccount.placeholder = c.phEmail;
+  s1Tip.textContent = '';
+  s1Tip.classList.remove('err');
+}
+
+function startOtpCountdown() {
+  clearInterval(otpTimer);
+  let sec = 60;
+  s1Tip.textContent = '';
+  s1Tip.classList.remove('err');
+  btnOtp.disabled = true;
+  btnOtp.textContent = `${sec}s`;
+  otpTimer = setInterval(() => {
+    sec -= 1;
+    if (sec <= 0) {
+      clearInterval(otpTimer);
+      btnOtp.disabled = false;
+      btnOtp.textContent = COPY[curLang].otpBtn;
+    } else {
+      btnOtp.textContent = `${sec}s`;
+    }
+  }, 1000);
+}
+
+function submitS1() {
+  const c = COPY[curLang];
+  if (!inpAccount.value.trim() || !inpCode.value.trim()) {
+    s1Tip.textContent = c.errEmail;
+    s1Tip.classList.add('err');
+    return;
+  }
+  if (!chkConsent.checked) {
+    s1Tip.textContent = c.errConsent;
+    s1Tip.classList.add('err');
+    consentRow.classList.remove('shake');
+    void consentRow.offsetWidth;
+    consentRow.classList.add('shake');
+    return;
+  }
+  s1Tip.textContent = '';
+  s1Tip.classList.remove('err');
+  if (postLoginTarget === 's6') {
+    postLoginTarget = null;
+    goStep('s6');
+  } else {
+    goStep('s2');
+  }
+}
+
+function applyPersonalizedCopy() {
+  const c = COPY[curLang];
+  const wp1 = document.getElementById('w-p1');
+  const s3GreetText = document.getElementById('s3-greet-text');
+  wp1.textContent = c.wP1;
+  if (userName) {
+    s3GreetText.textContent = curLang === 'zh'
+      ? `${userName}，终于见面啦！我是小鲸——以后想说的话，我都在这里认真听。`
+      : `Hi ${userName}! I'm Xiaojing—whenever you have something on your mind, I'm here to listen.`;
+  } else {
+    s3GreetText.textContent = c.s3Greet;
+  }
+}
+
+function submitProfile() {
+  const c = COPY[curLang];
+  const nameVal = inpName.value.trim();
+  if (!nameVal) {
+    pfTip.textContent = c.errName;
+    pfTip.classList.add('err');
+    return;
+  }
+  clampBirthDate();
+  userName = nameVal;
+  selectedAge = calcAgeBand(birthDate.year, birthDate.month, birthDate.day);
+  pfTip.textContent = '';
+  pfTip.classList.remove('err');
+  applyPersonalizedCopy();
+  goStep('s3');
+}
+
+function setLang(l) {
+  curLang = l;
+  phone.dataset.lang = l;
+  btnZh.classList.toggle('active', l === 'zh');
+  btnEn.classList.toggle('active', l === 'en');
+  const c = COPY[l];
+  const textMap = {
+    navHome: 'nav-home', navS1: 'nav-s1', navProfile: 'nav-profile', navS2: 'nav-s2', navS3: 'nav-s3',
+    navS4: 'nav-s4', navS5: 'nav-s5', navS6: 'nav-s6',
+    skipBtn: 'btn-skip-s1', replayBtn: 'btn-replay',
+    homeHint: 'home-hint',
+    s1Title: 's1-title',
+    lblInvite: 'lbl-invite', lblCode: 'lbl-code',
+    consentPrefix: 'consent-prefix', termsLink: 'btn-terms', s1Next: 'btn-s1-next',
+    termsTitle: 'terms-title', termsBody: 'terms-body', termsClose: 'btn-terms-close',
+    pfTitle: 'pf-title', lblName: 'lbl-name', lblAge: 'lbl-age',
+    whYear: 'wh-year', whMonth: 'wh-month', whDay: 'wh-day',
+    pfNext: 'btn-pf-next',
+    lead: 'copy-lead', sub: 'copy-sub',
+    wikiKicker: 'wiki-kicker', wikiTitle: 'wiki-title',
+    wP2: 'w-p2', wCore: 'w-core', wikiCta: 'btn-wiki-next',
+    s3ArtLead: 's3-art-lead', s3ArtName: 's3-art-name', s3NameTag: 's3-name-tag',
+    s3Replay: 'btn-s3-replay', s3Next: 'btn-s3-next',
+    s4Back: 'btn-s4-back',
+    s4Opt1Title: 's4-opt1-title', s4Opt1Sub: 's4-opt1-sub',
+    s4Opt2Title: 's4-opt2-title', s4Opt2Sub: 's4-opt2-sub',
+    s5Back: 'btn-s5-back',
+    s5_1Title: 's5-1-title', s5_1Sub: 's5-1-sub', s5_1Next: 'btn-s5-1-next', s5Skip: 'btn-s5-skip',
+    s5_2Title: 's5-2-title', s5_2Sub: 's5-2-sub', wifiScanLabel: 'wifi-scan-label', wifiRescan: 'btn-wifi-rescan',
+    lblWifiPass: 'lbl-wifi-pass',
+    s5Pair: 'btn-s5-pair',
+    s5_3Title: 's5-3-title', s5_3Sub: 's5-3-sub',
+    s5Enter: 'btn-s5-enter'
+  };
+  for (const [k, id] of Object.entries(textMap)) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = c[k];
+  }
+  inpName.placeholder = c.phName;
+  lblAccount.textContent = c.lblEmail;
+  inpAccount.placeholder = c.phEmail;
+  inpInvite.placeholder = c.phInvite;
+  inpCode.placeholder = c.phCode;
+  if (!btnOtp.disabled) btnOtp.textContent = c.otpBtn;
+  s5StepBadge.textContent = `${s5SubStep} / 3`;
+  if (s5Found) {
+    s5BleName.textContent = c.bleFound;
+    s5BlePill.textContent = c.bleFoundPill;
+  } else {
+    s5BleName.textContent = c.bleScanning;
+    s5BlePill.textContent = c.bleScanningPill;
+  }
+  inpWifiPass.placeholder = c.phWifiPass;
+  s1Tip.textContent = '';
+  pfTip.textContent = '';
+  s5_2Tip.textContent = '';
+  syncWheels();
+  applyPersonalizedCopy();
+  if (phone.dataset.step === 's2') playS2();
+  if (phone.dataset.step === 's6') loadS6Frame();
+}
+
+btnLaunch.addEventListener('click', startSplashSequence);
+btnReplay.addEventListener('click', startSplashSequence);
+btnSkipS1.addEventListener('click', () => {
+  skipS1 = !skipS1;
+  btnSkipS1.classList.toggle('on', skipS1);
+  if (phone.dataset.step === 'splash' || phone.dataset.step === 'home') {
+    startSplashSequence();
+  }
+});
+
+for (const [k, btn] of Object.entries(navBtns)) {
+  btn.addEventListener('click', () => {
+    if (k === 'home') startSplashSequence();
+    else goStep(k);
+  });
+}
+
+btnOtp.addEventListener('click', startOtpCountdown);
+btnS1Next.addEventListener('click', submitS1);
+
+window.addEventListener('message', (e) => {
+  if (!e.data) return;
+  if (e.data.type === 'aimeu-auth' && (e.data.action === 'logout' || e.data.action === 'login-to-s6')) {
+    postLoginTarget = 's6';
+    inpAccount.value = '';
+    inpCode.value = '';
+    s1Tip.textContent = '';
+    s1Tip.classList.remove('err');
+    clearInterval(otpTimer);
+    btnOtp.disabled = false;
+    btnOtp.textContent = COPY[curLang].otpBtn;
+    goStep('s1');
+    return;
+  }
+  if (e.data.type === 'studio-cmd') {
+    const { cmd, value } = e.data;
+    if (cmd === 'safeTop') {
+      studioSafeTop = Math.max(0, Math.min(80, Number(value) || 0));
+      phone.style.setProperty('--studio-safe-top', `${studioSafeTop}px`);
+      if (phone.dataset.step === 's6') loadS6Frame();
+    } else if (cmd === 'lang') {
+      setLang(value === 'en' ? 'en' : 'zh');
+      syncAdaptiveFormFactor();
+    } else if (cmd === 'step') {
+      if (value === 'home' || value === 'splash') startSplashSequence();
+      else goStep(value);
+    } else if (cmd === 'scenario') {
+      s1Tip.textContent = '';
+      s1Tip.classList.remove('err');
+      if (value === 'new-user') {
+        postLoginTarget = null;
+        figureConnected = false;
+        inpAccount.value = '';
+        inpCode.value = '';
+        inpInvite.value = '';
+        chkConsent.checked = false;
+        startSplashSequence();
+      } else if (value === 'returning-s1') {
+        postLoginTarget = 's6';
+        inpAccount.value = '';
+        inpCode.value = '';
+        goStep('s1');
+      } else if (value === 'no-figure') {
+        figureConnected = false;
+        goStep('s4');
+      } else if (value === 'with-figure') {
+        figureConnected = false;
+        goStep('s5');
+      } else if (value === 'living-room') {
+        goStep('s6');
+      }
+    }
+  }
+});
+btnTerms.addEventListener('click', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  termsModal.classList.add('open');
+});
+btnTermsClose.addEventListener('click', () => termsModal.classList.remove('open'));
+termsModal.addEventListener('click', (e) => {
+  if (e.target === termsModal) termsModal.classList.remove('open');
+});
+bindWheelScroll(wheelYear, () => YEARS, 'year');
+bindWheelScroll(wheelMonth, () => Array.from({ length: maxMonthForYear(birthDate.year) }, (_, i) => i + 1), 'month');
+bindWheelScroll(wheelDay, () => Array.from({ length: maxDayForYearMonth(birthDate.year, birthDate.month) }, (_, i) => i + 1), 'day');
+syncWheels();
+inpName.addEventListener('input', () => {
+  pfNameCount.textContent = `${inpName.value.length}/10`;
+});
+btnPfNext.addEventListener('click', submitProfile);
+
+screenS2.addEventListener('click', () => {
+  if (screenS2.classList.contains('ready') && !screenS2.classList.contains('wiki')) {
+    screenS2.classList.add('wiki');
+  }
+});
+screenS2.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    if (screenS2.classList.contains('ready') && !screenS2.classList.contains('wiki')) {
+      screenS2.classList.add('wiki');
+    }
+  }
+});
+wikiBody.addEventListener('click', (e) => e.stopPropagation());
+btnWikiNext.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (screenS2.classList.contains('ready') && screenS2.classList.contains('wiki')) {
+    goStep('profile');
+  }
+});
+
+screenS3.addEventListener('click', (e) => {
+  if (e.target.closest('button')) return;
+  if (s3Stage.phase === 'intro') {
+    s3Stage.skipToReveal();
+  }
+});
+screenS3.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && s3Stage.phase === 'intro') {
+    e.preventDefault();
+    s3Stage.skipToReveal();
+  }
+});
+btnS3Replay.addEventListener('click', (e) => {
+  e.stopPropagation();
+  playS3();
+});
+btnS3Next.addEventListener('click', (e) => {
+  e.stopPropagation();
+  goStep('s4');
+});
+btnS4Back.addEventListener('click', () => goStep('s3'));
+btnS4HasFigure.addEventListener('click', () => {
+  figureConnected = false;
+  goStep('s5');
+});
+btnS4NoFigure.addEventListener('click', () => {
+  figureConnected = false;
+  goStep('s6');
+});
+btnS5Back.addEventListener('click', () => {
+  if (s5SubStep > 1) setS5Step(s5SubStep - 1);
+  else goStep('s4');
+});
+s5BleCard.addEventListener('click', startBleScan);
+btnS5_1Next.addEventListener('click', () => {
+  if (s5Found) setS5Step(2);
+});
+btnS5Skip.addEventListener('click', () => {
+  figureConnected = false;
+  goStep('s6');
+});
+wifiList.addEventListener('click', (e) => {
+  const row = e.target.closest('.wifi-row');
+  if (!row) return;
+  selectedSsid = row.dataset.ssid || '';
+  for (const r of wifiList.querySelectorAll('.wifi-row')) {
+    const on = r === row;
+    r.classList.toggle('selected', on);
+    r.setAttribute('aria-selected', String(on));
+  }
+  s5_2Tip.textContent = '';
+});
+btnWifiRescan.addEventListener('click', scanWifiList);
+btnS5Pair.addEventListener('click', () => {
+  const c = COPY[curLang];
+  if (!selectedSsid) {
+    s5_2Tip.textContent = c.errSsid;
+    s5_2Tip.classList.add('err');
+    return;
+  }
+  s5_2Tip.textContent = '';
+  s5_2Tip.classList.remove('err');
+  btnS5Pair.disabled = true;
+  btnS5Pair.textContent = c.s5Pairing;
+  clearTimeout(s5PairTimer);
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  s5PairTimer = setTimeout(() => {
+    btnS5Pair.disabled = false;
+    btnS5Pair.textContent = COPY[curLang].s5Pair;
+    setS5Step(3);
+  }, reduced ? 60 : 520);
+});
+btnS5Enter.addEventListener('click', () => {
+  figureConnected = true;
+  goStep('s6');
+});
+
+btnZh.addEventListener('click', () => setLang('zh'));
+btnEn.addEventListener('click', () => setLang('en'));
+window.addEventListener('resize', () => {
+  syncAdaptiveFormFactor();
+  if (phone.dataset.step === 's3') s3Stage.resize();
+});
+
+const params = new URLSearchParams(location.search);
+if (params.get('embedDevice') === '1') {
+  document.body.classList.add('embed-device');
+}
+if (params.get('returnToS6') === '1') {
+  postLoginTarget = 's6';
+}
+if (params.get('skipS1') === '1') {
+  skipS1 = true;
+  btnSkipS1.classList.add('on');
+}
+if (params.get('lang') === 'en') setLang('en');
+syncAdaptiveFormFactor();
+if (params.get('step') && ['home', 's1', 'profile', 's2', 's3', 's4', 's5', 's6'].includes(params.get('step'))) {
+  goStep(params.get('step'));
+} else if (params.get('autoplay') === '1') {
+  startSplashSequence();
+}
+</script>
+</body>
+</html>

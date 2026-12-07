@@ -50,7 +50,7 @@ enum DeviceCredential {
 
 @MainActor
 final class DevicePilotStore: ObservableObject {
-    @Published var address = UserDefaults.standard.string(forKey: "device-pilot.address") ?? "http://192.168.137.1:8795"
+    @Published var address = UserDefaults.standard.string(forKey: "device-pilot.address") ?? ""
     @Published var credential = ""
     @Published private(set) var status: LabDeviceStatus?
     @Published private(set) var operation: LabOperation?
