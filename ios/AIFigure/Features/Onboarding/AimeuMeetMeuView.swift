@@ -292,7 +292,7 @@ struct AimeuProfileSetupView: View {
     private var currentYear: Int { today.year ?? 2026 }
     private var maxMonth: Int { birthYear == currentYear ? (today.month ?? 12) : 12 }
     private var maxDay: Int {
-        var comps = DateComponents(year: birthYear, month: birthMonth, day: 1)
+        let comps = DateComponents(year: birthYear, month: birthMonth, day: 1)
         guard let date = Calendar.current.date(from: comps),
               let range = Calendar.current.range(of: .day, in: .month, for: date) else { return 30 }
         let baseMax = range.count

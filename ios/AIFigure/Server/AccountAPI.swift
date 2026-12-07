@@ -288,7 +288,7 @@ struct AccountAPI {
     func talk(token: String, text: String, idem: String,
               characterId: String = AccountAPI.defaultCharacterId,
               providerKey: String? = nil) async throws -> TalkReply {
-        var body: [String: String] = ["text": text, "idem": idem, "character_id": characterId]
+        let body: [String: String] = ["text": text, "idem": idem, "character_id": characterId]
         var headers: [String: String] = [:]
         if let providerKey, !providerKey.isEmpty { headers["X-Provider-Key"] = providerKey }  // D-284
         // 服务端 30s 超时；客户端给 35s 余量（契约 §3.4）

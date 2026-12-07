@@ -29,37 +29,44 @@ enum AccountAPIError: Error, LocalizedError {
         case .invalidURL: return "地址格式不正确"
         case .network: return "网络连接失败，请稍后重试"
         case .unauthorized: return "登录已过期，请重新登录"
-        case .http(let s, let c), .server(let c):
-            switch c {
-            case "bad_code": return "验证码不正确或已失效"
-            case "bad_email": return "请输入正确的邮箱地址"
-            case "bad_refresh": return "登录已过期，请重新登录"
-            case "invite_required": return "内测阶段需要有效的邀请码"
-            case "email_retired": return "该邮箱已注销，暂不支持重新注册"
-            case "account_unavailable", "account_restricted": return "账号当前受限，无法操作"
-            case "consent_required": return "请先同意服务协议与隐私政策"
-            case "adult_only": return "当前账号年龄段暂不支持开启该功能"
-            case "age_locked": return "已登记的未成年年龄段暂不支持修改为成年"
-            case "rate_limited": return "操作过于频繁，请稍后再试"
-            case "quota_exceeded": return "今日对话额度已用完，明天再来或切换自带 API Key"
-            case "bad_provider_key": return "API Key 格式不正确（需以 sk- 开头）"
-            case "byok_invalid": return "你的 API Key 无效或已失效"
-            case "byok_insufficient": return "你的 API Key 余额不足"
-            case "byok_rate_limited": return "你的 API Key 请求过于频繁"
-            case "talk_in_progress": return "上一条还在回复中，请稍等"
-            case "talk_unavailable": return "服务忙，请稍后重试"
-            case "idem_conflict": return "该消息已发送过"
-            case "bad_name": return "名字不可用，请换一个（1–10 字）"
-            case "bad_setting": return "该设置项不支持修改"
-            case "bad_limit", "bad_cursor", "bad_range": return "请求参数不正确"
-            case "export_used", "export_expired": return "导出链接已失效，请重新申请"
-            case "already_deleting": return "已在注销冷静期中"
-            case "not_pending": return "当前没有待撤销的注销申请"
-            default:
-                if s >= 500 { return "服务器开小差了（\(s)）" }
-                return c.map { "操作失败（\($0)）" } ?? "操作失败（\(s)）"
-            }
+        case .http(let s, let c):
+            return Self.userFacingMessage(status: s, code: c)
+        case .server(let c):
+            return Self.userFacingMessage(status: nil, code: c)
         case .decoding: return "响应格式异常"
+        }
+    }
+
+    private static func userFacingMessage(status: Int?, code c: String?) -> String {
+        switch c {
+        case "bad_code": return "验证码不正确或已失效"
+        case "bad_email": return "请输入正确的邮箱地址"
+        case "bad_refresh": return "登录已过期，请重新登录"
+        case "invite_required": return "内测阶段需要有效的邀请码"
+        case "email_retired": return "该邮箱已注销，暂不支持重新注册"
+        case "account_unavailable", "account_restricted": return "账号当前受限，无法操作"
+        case "consent_required": return "请先同意服务协议与隐私政策"
+        case "adult_only": return "当前账号年龄段暂不支持开启该功能"
+        case "age_locked": return "已登记的未成年年龄段暂不支持修改为成年"
+        case "rate_limited": return "操作过于频繁，请稍后再试"
+        case "quota_exceeded": return "今日对话额度已用完，明天再来或切换自带 API Key"
+        case "bad_provider_key": return "API Key 格式不正确（需以 sk- 开头）"
+        case "byok_invalid": return "你的 API Key 无效或已失效"
+        case "byok_insufficient": return "你的 API Key 余额不足"
+        case "byok_rate_limited": return "你的 API Key 请求过于频繁"
+        case "talk_in_progress": return "上一条还在回复中，请稍等"
+        case "talk_unavailable": return "服务忙，请稍后重试"
+        case "idem_conflict": return "该消息已发送过"
+        case "bad_name": return "名字不可用，请换一个（1–10 字）"
+        case "bad_setting": return "该设置项不支持修改"
+        case "bad_limit", "bad_cursor", "bad_range": return "请求参数不正确"
+        case "export_used", "export_expired": return "导出链接已失效，请重新申请"
+        case "already_deleting": return "已在注销冷静期中"
+        case "not_pending": return "当前没有待撤销的注销申请"
+        default:
+            if let s = status, s >= 500 { return "服务器开小差了（\(s)）" }
+            if let c { return "操作失败（\(c)）" }
+            return status.map { "操作失败（\($0)）" } ?? "操作失败"
         }
     }
 }
