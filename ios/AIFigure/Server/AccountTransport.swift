@@ -63,6 +63,7 @@ enum AccountAPIError: Error, LocalizedError {
         case "export_used", "export_expired": return "导出链接已失效，请重新申请"
         case "already_deleting": return "已在注销冷静期中"
         case "not_pending": return "当前没有待撤销的注销申请"
+        case "figure_unbound": return "小鲸手办已解绑，历史记录保持只读；重新绑定后恢复聊天"
         default:
             if let s = status, s >= 500 { return "服务器开小差了（\(s)）" }
             if let c { return "操作失败（\(c)）" }

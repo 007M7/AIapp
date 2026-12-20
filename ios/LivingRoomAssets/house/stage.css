@@ -1,0 +1,23 @@
+/* Only the adapter's own children are styled here. */
+.cel-space,.cel-shutter,.cel-gate,.cel-air,.cel-season,.cel-cast,.cel-gesture,.cel-bed-switch,.cel-lamp-bloom,.cel-pendant,.cel-pendant img,.cel-seat-target{position:absolute;display:block;box-sizing:border-box;margin:0;padding:0;border:0;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.cel-space{inset:0;z-index:0;overflow:hidden;isolation:isolate;background:#eee3d6;contain:strict}
+.cel-space .cel-shutter{inset:0;opacity:0;z-index:8;background:#ffedda}
+.cel-space .cel-gate{top:0;left:0;width:393px;height:852px;transform-origin:0 0;background-size:100% 100%;background-repeat:no-repeat;overflow:hidden;will-change:transform}
+.cel-gate .cel-air,.cel-gate .cel-season{inset:0;overflow:hidden}
+.cel-gate .cel-season{z-index:1}
+.cel-gate .cel-cast{z-index:3;left:0;top:220px;right:auto;bottom:auto;width:393px;height:440px;max-width:none;max-height:none;transition:filter .24s ease}
+.cel-space button:is(.cel-bed-switch,.cel-seat-target){border:0;box-shadow:none;touch-action:manipulation;outline-offset:-6px;background:none;cursor:pointer;pointer-events:auto;border-radius:25px;z-index:5;-webkit-tap-highlight-color:transparent}
+.cel-space button:focus-visible{outline:2.5px solid #fcdf95}
+.cel-space button.cel-bed-switch{left:284px;top:223px;width:109px;height:181px}
+.cel-space .cel-gate[inert] button{pointer-events:none}
+.cel-space button.cel-seat-target{left:0;top:300px;width:176px;height:149px;clip-path:polygon(0 0,100% 0,100% 16%,68% 46%,50% 100%,0 100%)}
+.cel-bed-switch .cel-pendant{top:73px;left:5px;width:45px;height:77px;transform-origin:50% 16%}
+.cel-pendant img{inset:0;width:45px;height:77px;max-width:none;transition:opacity .21s ease}
+.cel-gate[data-lamp="off"] .cel-charm-lit,.cel-gate[data-lamp="on"] .cel-charm-moon{opacity:0}
+.cel-gate[data-lamp="off"] .cel-pendant:after{content:"";position:absolute;left:20.6px;top:52px;width:4px;height:4px;border-radius:50%;background:#fff4c7;box-shadow:0 0 5px 2px #ffe099bd,0 0 15px 7px #ffd67554;animation:cel-starbeat 4.1s ease-in-out infinite}
+.cel-gate .cel-lamp-bloom{left:265px;top:203px;width:180px;height:171px;z-index:2;mix-blend-mode:screen;background:radial-gradient(ellipse at center,#fff0bf48,transparent 71%);transition:opacity .26s ease}
+.cel-gate[data-lamp="off"] .cel-lamp-bloom{opacity:0}
+@keyframes cel-starbeat{0%,100%{opacity:.3}40%{opacity:.92}65%{opacity:.4}}
+.cel-gate.cel-quiet .cel-pendant:after{animation:none;opacity:.66}
+.cel-gate.cel-quiet :is(.cel-cast,.cel-lamp-bloom,.cel-pendant img){transition:none}
+@media (prefers-reduced-motion:reduce){.cel-gate .cel-pendant:after{animation:none}}

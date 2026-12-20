@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import CoreMotion
 import QuartzCore
 import UIKit
@@ -16,6 +17,52 @@ final class HandheldMotionManager: ObservableObject {
     private let motionManager = CMMotionManager()
     private var basePitch: Double?
     private var lastDispatchTime: TimeInterval = 0
+    private var neutralGravity: Double?
+    private var roomOrientation: UIInterfaceOrientation = .unknown
+    private var roomPosition = 0.0
+    private var roomSent = 0.0
+
+    /// S6 uses gravity along the screen's horizontal axis. Euler roll becomes
+    /// discontinuous when the phone is held nearly upright. S3 keeps start().
+    func startRoom(orientation: @escaping () -> UIInterfaceOrientation) {
+        guard !UIAccessibility.isReduceMotionEnabled, motionManager.isDeviceMotionAvailable else {
+            stop()
+            return
+        }
+        guard !motionManager.isDeviceMotionActive else { return }
+        motionManager.deviceMotionUpdateInterval = 1.0 / 30.0
+        motionManager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
+            guard let self, let motion, self.motionManager.isDeviceMotionActive else { return }
+            let layout = orientation()
+            let g = motion.gravity
+            let horizontal: Double
+            switch layout {
+            case .landscapeLeft: horizontal = g.y
+            case .landscapeRight: horizontal = -g.y
+            case .portraitUpsideDown: horizontal = -g.x
+            default: horizontal = g.x
+            }
+            guard let neutral = self.neutralGravity, self.roomOrientation == layout else {
+                self.roomOrientation = layout
+                self.neutralGravity = horizontal
+                self.roomPosition = 0
+                self.roomSent = 0
+                self.onUpdate?(0, 0, 0)
+                return
+            }
+            // Centred dead zone ~1.2°, full travel ~14° from the initial hold.
+            let delta = horizontal - neutral
+            let amount = min(1.0, max(0.0, (abs(delta) - 0.021) / 0.221))
+            let target = delta < 0 ? -amount : amount
+            self.roomPosition += (target - self.roomPosition) * 0.25
+            if abs(self.roomPosition - target) < 0.001 { self.roomPosition = target }
+            let settled = self.roomPosition == 0 || abs(self.roomPosition) == 1
+            guard self.roomPosition != self.roomSent,
+                  settled || abs(self.roomPosition - self.roomSent) >= 0.002 else { return }
+            self.roomSent = self.roomPosition
+            self.onUpdate?(self.roomPosition, 0, 0)
+        }
+    }
 
     func start() {
         guard !UIAccessibility.isReduceMotionEnabled else {
@@ -61,6 +108,9 @@ final class HandheldMotionManager: ObservableObject {
     }
 
     private func reset() {
+        neutralGravity = nil
+        roomPosition = 0
+        roomSent = 0
         basePitch = nil
         nx = 0
         ny = 0

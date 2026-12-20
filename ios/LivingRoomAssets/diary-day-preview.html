@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Aimeu P5 · 日记日数据层预览（服务端期望字段 → 适配器）</title>
+<style>
+  body{margin:0;background:#eef2f7;color:#1f2d3d;font:14px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  main{max-width:880px;margin:0 auto;padding:18px 16px 48px}
+  h1{font-size:18px;margin:6px 0 4px}
+  .note{color:#5d6f86;font-size:13px;margin:0 0 14px}
+  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+  select{padding:6px 10px;border:1px solid #c9d4e2;border-radius:8px;background:#fff}
+  .card{background:#fff;border:1px solid #d8e0ea;border-radius:12px;padding:12px 14px;margin:12px 0}
+  .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .slot{border:1px solid #d8e0ea;border-radius:10px;padding:10px;min-height:86px;background:#f8fafc}
+  .slot.has{background:#eef7f2;border-color:#9fd3b8}
+  .slot h3{margin:0 0 6px;font-size:13px;color:#33465c}
+  .slot p{margin:0;font-size:12px;color:#33465c;word-break:break-all}
+  .bad{color:#a33;font-weight:600}
+  .ok{color:#128a5a;font-weight:600}
+  code{background:#f2f5f9;border-radius:5px;padding:1px 5px;font-size:12px}
+  pre{background:#0f1b2a;color:#dbe7f5;border-radius:10px;padding:12px;overflow:auto;font-size:12px;max-height:230px}
+  table{border-collapse:collapse;width:100%;font-size:12px}
+  th,td{border-bottom:1px solid #e3e9f1;padding:6px 4px;text-align:left;vertical-align:top}
+  .foot{color:#5d6f86;font-size:12px;margin-top:16px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Aimeu P5 · 日记日数据层预览</h1>
+  <p class="note">本地数据层预览：把「服务端期望返回的一天日记」交给 <code>core/diary-day-adapter.mjs</code> → 归一化书页 / v2 已读键 / 违规页清单。<b>不发起任何网络请求，不读写用户存储</b>；真实端点/字段仍属服务端缺口（见 SERVER-GAPS-EXPECTED-FIELDS-Round76.md 的 G6/G7）。</p>
+  <div class="bar">
+    <label for="scenario">场景</label>
+    <select id="scenario">
+      <option value="valid">① 正常一天（三时段各 1 页，revision=4）</option>
+      <option value="issues">② 含违规页（重复时段 / 未知时段 / 过短，revision=2）</option>
+      <option value="empty">③ 空日（尚无日记，revision=1）</option>
+      <option value="updated">④ 同日更新（晚上一页被移除，revision 4→5）</option>
+    </select>
+    <label for="account">账号</label>
+    <select id="account">
+      <option value="acc_demo_01">acc_demo_01</option>
+      <option value="acc_demo_02">acc_demo_02（换账号）</option>
+    </select>
+    <label for="character">角色</label>
+    <select id="character">
+      <option value="meu">meu</option>
+      <option value="xiaojing">xiaojing（小鲸主题）</option>
+    </select>
+    <span id="status" role="status" class="note"></span>
+  </div>
+  <div class="card">
+    <div><b>服务端原始载荷</b>（期望字段形状）</div>
+    <pre id="raw"></pre>
+  </div>
+  <div class="card" id="summary"></div>
+  <div class="card">
+    <div style="margin-bottom:8px"><b>时段页位（上午 / 下午 / 晚上，每时段最多 1 页）</b></div>
+    <div class="slots" id="slots"></div>
+  </div>
+  <div class="card">
+    <div style="margin-bottom:8px"><b>适配结果（只收录有效页；违规页报告为 issues，不静默丢弃）</b></div>
+    <table id="pages"></table>
+  </div>
+  <p class="foot">性质：浏览器模拟的数据层演示（非真实接口、非页面层接入成品）。接入真实页面时由账号+角色+日期上下文调用同一适配器；已读键 = 账号+角色+日期+更新序号。</p>
+</main>
+<script type="module">
+import { normalizeDiaryDay, remainingForNormalized } from './core/diary-day-adapter.mjs';
+
+const DAY = '2026-12-15';
+const ctxOf = () => ({ accountId: $('account').value, characterId: $('character').value, day: DAY });
+const fill = (seed, n) => {
+  const s = Array.from(seed);
+  return Array.from({ length: n }, (_, i) => s[i % s.length]).join('');
+};
+const MORNING = fill('晨光落在客厅的地毯上，meu 把昨天的对话记成了一页，窗外的风很轻。', 126);
+const AFTERNOON = fill('午后台灯亮起，书页翻到今天，桌角的小本子记着没说完的话。', 98);
+const EVENING = fill('晚上客厅安静下来，meu 回想这一天的细枝末节，把它们写进手记。', 132);
+
+const SCENARIOS = {
+  valid: {
+    day: DAY, revision: 4, quota: { used: 1, limit: 3, remaining: 2 },
+    pages: [
+      { page_id: 'p-101', slot: 'morning', text: MORNING, at: '2026-12-15T08:12:00+08:00', source: 'generated' },
+      { page_id: 'p-102', slot: 'afternoon', text: AFTERNOON, at: '2026-12-15T14:05:00+08:00', source: 'generated' },
+      { page_id: 'p-103', slot: 'evening', text: EVENING, at: '2026-12-15T21:30:00+08:00', source: 'generated' },
+    ],
+  },
+  issues: {
+    day: DAY, update_seq: 2,
+    pages: [
+      { id: 'p-201', slot: 'morning', text: MORNING, at: '2026-12-15T08:20:00+08:00' },
+      { id: 'p-202', slot: 'morning', text: '同一时段第二页：应被标为 slot_filled。', at: '2026-12-15T09:10:00+08:00' },
+      { id: '203-missing-slot', slot: 'night', text: AFTERNOON },
+      { id: 'p-204', slot: 'afternoon', text: '太短的一页。', at: '2026-12-15T13:00:00+08:00' },
+      { id: 'p-205', slot: 'evening', text: EVENING, at: '2026-12-15T21:30:00+08:00' },
+    ],
+  },
+  empty: { day: DAY, revision: 1, pages: [] },
+  // Same day after removing the evening page: the server bumps the revision (4 -> 5), so the v2
+  // read key changes and the remaining allowance goes 0 -> 1.
+  updated: {
+    day: DAY, revision: 5,
+    pages: [
+      { page_id: 'p-101', slot: 'morning', text: MORNING, at: '2026-12-15T08:12:00+08:00', source: 'generated' },
+      { page_id: 'p-102', slot: 'afternoon', text: AFTERNOON, at: '2026-12-15T14:05:00+08:00', source: 'generated' },
+    ],
+  },
+};
+
+const SLOT_LABELS = { morning: '上午', afternoon: '下午', evening: '晚上' };
+const $ = (id) => document.getElementById(id);
+const state = { scenarios: {}, last: null };
+
+function render(key) {
+  const payload = SCENARIOS[key];
+  const ctx = ctxOf();
+  const normalized = normalizeDiaryDay(payload, ctx);
+  const remaining = remainingForNormalized(normalized);
+  state.ctx = ctx;
+  state.last = { key, normalized, remaining };
+  state.scenarios[key] = { ok: normalized.ok, revision: normalized.revision, readKey: normalized.readKey, issues: normalized.issues.length, remaining };
+
+  $('raw').textContent = JSON.stringify(payload, null, 1);
+  $('summary').innerHTML =
+    `<div>场景 <code>${key}</code> · ok=<b>${normalized.ok}</b> · day=${ctx.day} · account=${ctx.accountId} · character=${ctx.characterId}</div>` +
+    `<div>revision=<b>${normalized.revision}</b> · 当日剩余页数=<b>${remaining}</b> · v2 已读键=<code id="readkey">${normalized.readKey}</code></div>` +
+    `<div>有效页 <b>${normalized.book.pages.length}</b> · 违规页 <b class="${normalized.issues.length ? 'bad' : 'ok'}">${normalized.issues.length}</b> ${normalized.issues.length ? '（' + normalized.issues.map((i) => i.id + ':' + i.issue).join('，') + '）' : ''}</div>`;
+
+  const board = $('slots');
+  board.replaceChildren();
+  for (const slot of ['morning', 'afternoon', 'evening']) {
+    const page = normalized.book.pages.find((p) => p.slot === slot);
+    const div = document.createElement('div');
+    div.className = 'slot' + (page ? ' has' : '');
+    const h = document.createElement('h3');
+    h.textContent = `${SLOT_LABELS[slot]} · ${page ? '有 1 页' : '空'}`;
+    const p = document.createElement('p');
+    p.textContent = page ? `id=${page.id} · ${page.length} 字 · ${page.text.slice(0, 38)}…` : '尚未生成（或未通过适配校验）';
+    div.append(h, p);
+    board.append(div);
+  }
+
+  const table = $('pages');
+  table.replaceChildren();
+  const head = document.createElement('tr');
+  for (const t of ['页面 id', '时段', '长度', '有效', '问题', '来源']) {
+    const th = document.createElement('th');
+    th.textContent = t;
+    head.append(th);
+  }
+  table.append(head);
+  for (const p of normalized.pages) {
+    const tr = document.createElement('tr');
+    const cells = [p.id, p.slot || '(无)', p.length, p.valid ? '有效' : '拒绝', p.issue || '-', p.source];
+    cells.forEach((c, i) => {
+      const td = document.createElement('td');
+      td.textContent = String(c);
+      if (i === 3) td.className = p.valid ? 'ok' : 'bad';
+      tr.append(td);
+    });
+    table.append(tr);
+  }
+  $('status').textContent = `已渲染：${key}（${normalized.pages.length} 页，${normalized.issues.length} 个问题）`;
+  window.__DIARY_PREVIEW__ = state;
+  window.__DIARY_PREVIEW__.lastContext = ctx;
+}
+
+$('scenario').addEventListener('change', () => render($('scenario').value));
+$('account').addEventListener('change', () => render($('scenario').value));
+$('character').addEventListener('change', () => render($('scenario').value));
+render('valid');
+</script>
+</body>
+</html>

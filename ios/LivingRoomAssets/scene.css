@@ -1,0 +1,63 @@
+/* The same 393 × 852 coordinate space drives geometry, AO, lit props and hit areas. */
+html,body.s6-embed,.s6-embed main.workspace,.s6-embed .stage.s6-stage.r14-room{
+  margin:0!important;padding:0!important;display:block!important;position:relative;
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  max-width:none!important;max-height:none!important;aspect-ratio:auto!important;box-shadow:none!important;
+  border:none!important;border-radius:0!important;overflow:hidden!important;
+}
+body.s6-embed{background:#f1e6d9;overscroll-behavior:none}
+.s6-embed .stage.s6-stage.r14-room{isolation:isolate;transform:none;container-type:size}
+.s6-embed .stage.s6-stage.r14-room::before,.s6-embed .stage.s6-stage.r14-room::after,.r14-room .room-panorama::after{display:none!important}
+#stage-plane{position:absolute;inset:0 auto auto 0;width:393px;height:852px;transform-origin:0 0;user-select:none;-webkit-user-select:none;pointer-events:none;will-change:transform}
+.room-plate,.daylight,.offshore,.sunlit,.sky-gold,.fresnel,.interior-light,.lamplight,.bounce,.lit-shade,.stage-meu,.stage-meu img{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.room-plate{z-index:0;overflow:hidden}
+.stage-meu{z-index:3}
+.stage-meu[hidden],.stage-character[hidden]{display:none!important}
+#stage-plane .stage-character{position:absolute;left:6.5px;top:274px;width:380px;height:380px;z-index:4;pointer-events:none;transform-origin:50% 50%;isolation:isolate}
+#stage-plane .stage-character :is(.underfoot,#actor){display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.underfoot{z-index:0}
+/* Only rows 254..379 are stored. Override .stage canvas { inset:0 } on all four sides. */
+#stage-plane .moving-shadow{position:absolute;inset:auto auto 0 0;width:380px;height:126px;z-index:0;pointer-events:none}
+.r14-room:not([data-view="room"]) #stage-plane .moving-shadow,.moving-shadow[hidden]{display:none}
+#actor{z-index:1}
+.s6-embed .r14-room .shelf-open{left:49.9%;top:11.1%;width:43.4%;height:30.2%;z-index:6;clip-path:polygon(53% 0,100% 0,100% 100%,53% 100%,53% 91%,0 91%,0 52%,53% 52%)}
+.s6-embed .r14-room .shelf-open.has-unread:after{left:91%;top:51%}
+.s6-embed .r14-room .shelf-axis{left:82.4%;top:15.5%;height:18.2%}
+.r14-room #stage-plane > .shelf-print{left:75.9%;top:12.4%;width:14.9%;height:5.9%;object-fit:cover;position:absolute;z-index:1;transform:rotate(.45deg)}
+.r14-room .figure-status{top:max(19px,calc(env(safe-area-inset-top) + 8px));left:16px}
+.r14-room .status-avatar img{transform:translateY(25%) scale(2.12);transform-origin:50% 50%}
+.r14-room[data-look="meu"] .status-avatar img{transform:none}
+.r14-room .dock{bottom:max(14px,env(safe-area-inset-bottom));z-index:7}
+.offshore,.sunlit,.interior-light,.lit-shade,.bounce,.sky-gold{
+  -webkit-mask:var(--mask-img) center / 100% 100% no-repeat;mask:var(--mask-img) center / 100% 100% no-repeat
+}
+.offshore{--mask-img:url("room/window.png")}
+.sunlit{--mask-img:url("room/bay.png")}
+#stage-plane .glints{position:absolute;inset:242px auto auto 0;width:196.6667px;height:163.3333px}
+.sky-gold{--mask-img:url("room/sky.png");background:radial-gradient(ellipse 135px 125px at 4px 97px, #fff7dd2e,transparent);opacity:.78}
+.fresnel{background:linear-gradient(100deg,#d7f0ff08 10%,#fff9e519 14%,transparent 16%,transparent 21%,#ffdba607 24%,transparent 27%);opacity:.4}
+.interior-light{--mask-img:url("room/interior.png");opacity:0;transition:opacity .42s ease-out}
+[data-lamp="on"] .interior-light{opacity:1}
+.lamplight{background:radial-gradient(ellipse 166px 134px at 237px 265px,#fff4bdc4 0%,#ffd78678 19%,#ffb45e33 53%,#ffbc5600 100%)}
+.lit-shade{--mask-img:url("room/lamp.png");background:radial-gradient(ellipse 52px 32px at 238px 263px,#fffef1ff 5%,#ffefbfe6 51%,#ffce771a 75%,transparent)}
+.bounce{--mask-img:url("room/floor.png");background:radial-gradient(ellipse 172px 256px at 246px 489px,#ffdc902e,transparent)}
+.s6-embed .stage.s6-stage.r14-room:is([data-view="studio"],[data-view="detail"]){background:#fff}
+.s6-embed .r14-room:is([data-view="studio"],[data-view="detail"]) :is(.room-plate,.shelf-open,.shelf-print,.dock,.figure-status,.underfoot){visibility:hidden!important;pointer-events:none!important}
+.r14-room[data-view="studio"] #stage-plane .stage-character,.r14-room[data-view="detail"] #stage-plane .stage-character{left:0;top:0;transform:none}
+.s6-embed .r14-room[data-look="empty"] :is(.figure-status,.dock,.shelf-open){visibility:hidden!important;pointer-events:none!important}
+.s6-embed .r14-room > .wall-tools{display:none!important}
+.r14-room:not([data-set=classic]) .offshore{--mask-img:url("cel/shared/window.png")}
+.r14-room:not([data-set=classic]) .sunlit{--mask-img:url("cel/shared/bay.png")}
+.r14-room:not([data-set=classic]) .sky-gold{--mask-img:url("cel/shared/sky.png")}
+.r14-room[data-set="whale"] .diary-stack .book-charm{display:none}
+.r14-room[data-set="whale"] .book-flight{background-size:131% 170%;background-position:52% 30%}
+.r14-room[data-set="whale"] .diary-stack.is-new .book-pin{top:18%;left:79%}
+.lit-plate{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .38s;pointer-events:none}
+.r14-room:not([data-set="classic"])[data-lamp="on"] .lit-plate{opacity:1}
+.r14-room:not([data-set="classic"]) .interior-light,.r14-room[data-set="classic"] .lit-plate{display:none}
+.r14-room[data-set="whale"] #stage-plane > .shelf-print{left:76.64%;top:12.72%;width:13.55%;height:5.22%}
+.r14-room[data-set="whale"] .shelf-board > .shelf-print{left:52.89%;top:32.7%;width:7.34%;height:7.25%}
+.r14-room[data-set="whale"] .frame-art > .shelf-print{left:20.32%;top:23.86%;width:59.36%;height:52.28%}
+.r14-room[data-set="whale"] .shelf-board #wall-lamp{top:49.4%;height:23.9%}
+@media(prefers-reduced-motion:reduce){.interior-light,.lit-plate{transition:none}}
+

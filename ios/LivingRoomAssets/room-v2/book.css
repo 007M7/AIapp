@@ -1,0 +1,38 @@
+.r14-room .diary-stack {
+  position:absolute;left:49.52381%;top:50%;width:14.285714%;height:30.952381%;
+  pointer-events:none;z-index:2;isolation:isolate
+}
+.diary-stack img,.diary-stack .book-body {
+  display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none
+}
+.diary-stack .book-plate {
+  -webkit-mask-image:linear-gradient(0deg,transparent,#000 4% 96%,transparent),linear-gradient(90deg,transparent,#000 4% 96%,transparent);
+  -webkit-mask-composite:source-in;
+  mask-image:linear-gradient(0deg,transparent,#000 4% 96%,transparent),linear-gradient(90deg,transparent,#000 4% 96%,transparent);
+  mask-composite:intersect
+}
+.diary-stack .book-body{transform-origin:50% 67%;filter:drop-shadow(1px 2px 1.5px #3922184a)}
+.diary-stack.is-open .book-body{visibility:hidden}
+.diary-stack .lit-piece{opacity:0;transition:opacity .42s ease}
+.r14-room[data-lamp="on"] .diary-stack .lit-piece{opacity:1}
+.r14-room .shelf-board #wall-diary.has-new::after{top:28%;right:16%;transform:translate(50%,-50%)}
+.r14-room .shelf-board:has(.diary-stack) #wall-diary.has-new::after{display:none}
+.diary-stack.is-new .book-pin {
+  position:absolute;left:73%;top:36%;width:5.4%;min-width:7px;aspect-ratio:1;
+  border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 34% 25%,#ffce93,#f95b4d 44%,#c2322a 80%);
+  box-shadow:0 0 0 1px #ffdb89,0 0 9px 2px #ffbe6fbd
+}
+.book-charm:not([data-kind=""]) {
+  position:absolute;left:45%;top:92%;width:10%;aspect-ratio:1;transform:translate(-50%,-14%);
+  background:linear-gradient(125deg,#fffaac,#e99b33);clip-path:polygon(50% 0,64% 33%,100% 39%,72% 63%,80% 100%,50% 81%,19% 100%,27% 63%,0 39%,36% 33%)
+}
+.book-charm[data-kind="spark"]{clip-path:polygon(50% 0,63% 36%,100% 50%,63% 62%,50% 100%,37% 62%,0 50%,37% 36%)}
+.book-charm[data-kind="knot"]{background:#cd4529;border:2px solid #ecb54b;clip-path:none;transform:translate(-50%,-15%) rotate(45deg)}
+.book-charm[data-kind="lantern"]{background:linear-gradient(90deg,#be3828,#fa6742,#be3828);clip-path:none;border-radius:45%;border-block:2px solid #b88740}
+.book-charm[data-kind="tail"]{background:#4274a9;clip-path:polygon(0 0,30% 8%,50% 35%,70% 8%,100% 0,90% 45%,60% 66%,58% 91%,42% 91%,40% 66%,10% 45%)}
+.r14-room .book-flight {
+  position:absolute;pointer-events:none;z-index:11;top:50%;left:50%;
+  background-size:135% 178%;background-position:50% 26%;background-repeat:no-repeat;
+  filter:drop-shadow(1px 8px 8px #2d201344)
+}
+@media(prefers-reduced-motion:reduce){.diary-stack .lit-piece{transition:none}}

@@ -81,6 +81,11 @@ struct DeviceDTO: Decodable, Identifiable {
     let name: String?
     let pairedAt: Double?
     let lastSeenAt: Double?
+    // Forward-compatible fields requested from B-line (see AGY-TO-CODEX receipt §4.2).
+    let characterId: String?
+    let online: Bool?
+    let serviceReady: Bool?
+    let batteryPct: Double?
 
     var id: String { deviceId }
 
@@ -89,6 +94,10 @@ struct DeviceDTO: Decodable, Identifiable {
         case kind, name
         case pairedAt = "paired_at"
         case lastSeenAt = "last_seen_at"
+        case characterId = "character_id"
+        case online
+        case serviceReady = "service_ready"
+        case batteryPct = "battery_pct"
     }
 }
 
@@ -121,6 +130,7 @@ struct TurnDTO: Decodable, Identifiable {
     let status: String?
     let source: String?      // app_text | board_voice
     let byok: Bool?
+    let characterId: String?
 
     var id: String { turnId }
 
@@ -130,6 +140,7 @@ struct TurnDTO: Decodable, Identifiable {
         case userText = "user_text"
         case assistantText = "assistant_text"
         case status, source, byok
+        case characterId = "character_id"
     }
 }
 
@@ -200,8 +211,8 @@ enum ConsentKind: String {
 struct AccountAPI {
     let transport: AccountTransport
 
-    /// 首期固定角色（与后端 DEFAULT_CHARACTER_ID 一致）。
-    static let defaultCharacterId = "xiaojing"
+    /// 默认角色：meu（meu-first）；小鲸只在绑定对应手办后解锁，具体角色由调用方显式传入。
+    static let defaultCharacterId = AimeuCharacterRegistry.defaultCharacterId
     static let consentVersion = "2026-12-05"
 
     init(transport: AccountTransport = .shared) { self.transport = transport }
@@ -286,13 +297,11 @@ struct AccountAPI {
     // MARK: 对话
 
     func talk(token: String, text: String, idem: String,
-              characterId: String = AccountAPI.defaultCharacterId,
+              characterId: String,
               providerKey: String? = nil) async throws -> TalkReply {
         let body: [String: String] = ["text": text, "idem": idem, "character_id": characterId]
         var headers: [String: String] = [:]
         if let providerKey, !providerKey.isEmpty { headers["X-Provider-Key"] = providerKey }  // D-284
-        // 服务端 30s 超时；客户端给 35s 余量（契约 §3.4）
-        _ = headers
         return try await transport.post("/api/v1/talk", body: body, token: token,
                                         extraHeaders: headers, as: TalkReply.self)
     }
@@ -304,9 +313,10 @@ struct AccountAPI {
 
     // MARK: 记录
 
-    func history(token: String, cursor: String?, limit: Int = 50) async throws -> HistoryPage {
+    func history(token: String, cursor: String?, limit: Int = 50, characterId: String? = nil) async throws -> HistoryPage {
         var q: [String: String] = ["limit": String(min(max(limit, 1), 100))]
         if let cursor, !cursor.isEmpty { q["cursor"] = cursor }
+        if let characterId, !characterId.isEmpty { q["character_id"] = characterId }
         return try await transport.get("/api/v1/history", query: q, token: token, as: HistoryPage.self)
     }
 
@@ -323,8 +333,13 @@ struct AccountAPI {
         return r.jobs ?? []
     }
 
-    func deleteHistory(token: String, all: Bool) async throws -> String? {
-        let body: [String: Bool] = ["all": all]
+    func deleteHistory(token: String, all: Bool, characterId: String? = nil) async throws -> String? {
+        struct DeleteHistoryBody: Encodable {
+            let all: Bool
+            let character_id: String?
+        }
+        let cid = (characterId ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = DeleteHistoryBody(all: all, character_id: cid.isEmpty ? nil : cid)
         let r: JobAccepted = try await transport.post("/api/v1/history/delete", body: body,
                                                       token: token, as: JobAccepted.self)
         return r.jobId

@@ -3,15 +3,18 @@ import {cropToOriginal,resizeCropHeight} from './crop-math.mjs';
 import {createVoicePlayer} from './voice-player.mjs';
 const stage=document.querySelector('.stage');
 const isEn=new URLSearchParams(location.search).get('lang')==='en';
+// meu-first default: only an explicit ?character=xiaojing selects the figure theme.
+let character=new URLSearchParams(location.search).get('character')==='xiaojing'?'xiaojing':'meu';
+let partnerName=character==='meu'?'meu':(isEn?'Xiaojing':'小鲸');
 const native=window.nativePilot === true;
 const nativeSend=(type,extras={})=>window.webkit?.messageHandlers?.pilot?.postMessage({type,...extras});
 const chatButton=document.querySelector('[data-dock="chat"],.dock-item[aria-label="聊天"]');
-const overlay=document.createElement('section');overlay.className='chat-preview';overlay.hidden=true;overlay.setAttribute('aria-label',isEn?'Xiaojing Chat':'小鲸聊天');
+const overlay=document.createElement('section');overlay.className='chat-preview';overlay.hidden=true;overlay.setAttribute('aria-label',isEn?`${partnerName} Chat`:`${partnerName}聊天`);
 overlay.innerHTML=isEn
-?`<div class="chat-safe"></div><header class="chat-top"><button class="chat-return" aria-label="Back to living room">‹</button><div class="chat-person"><strong>Xiaojing</strong></div><button class="chat-history-btn" aria-label="Chat settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></button></header>
+?`<div class="chat-safe"></div><header class="chat-top"><button class="chat-return" aria-label="Back to living room">‹</button><div class="chat-person"><strong>${partnerName}</strong></div><button class="chat-history-btn" aria-label="Chat settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></button></header>
 <div class="chat-conversation"><div class="chat-feed-preview"></div><div class="chat-hint" role="status" aria-live="polite"></div><div class="chat-composer"><textarea class="chat-input" aria-label="Message" placeholder="Write something…" rows="1"></textarea><button class="chat-send-preview">Send</button></div></div>
 <section class="chat-settings" hidden><div class="history-title"><button class="settings-back" aria-label="Back to chat">‹</button><strong>Chat Settings</strong><span></span></div><div class="chat-options"><button class="open-history">Chat History <span>›</span></button><button class="wallpaper-upload">Change Wallpaper <span>›</span></button><button class="wallpaper-reset">Reset Default Wallpaper <span>›</span></button><button class="chat-clear-history">Clear Chat History <span>›</span></button><input class="wallpaper-file" type="file" accept="image/*" hidden><p class="wallpaper-status" role="status"></p></div></section><section class="chat-history" hidden><div class="history-title"><button class="history-back" aria-label="Back to chat settings">‹</button><strong>Chat History</strong><span></span></div><div class="history-content"><input class="history-search" type="search" aria-label="Search chat history" placeholder="Search chat history"><div class="history-date-row"><label for="history-day">Date</label><input id="history-day" class="history-date" type="date" aria-label="Pick a date"><button class="history-date-clear" type="button">All</button></div><div class="history-results"></div></div></section><section class="crop-editor" hidden><div class="crop-header"><span></span><strong>Crop Wallpaper</strong><span></span></div><div class="crop-area"><div class="crop-viewport"><canvas class="crop-canvas" aria-label="Drag box up or down"></canvas></div><p class="crop-error" role="status"></p></div><div class="crop-footer"><label class="crop-height-label">Height<input class="crop-height" type="range" min="10" max="100" value="80" aria-label="Crop height"></label><div class="crop-actions"><button class="crop-back">Cancel</button><button class="crop-confirm">Apply</button></div></div></section>`
-:`<div class="chat-safe"></div><header class="chat-top"><button class="chat-return" aria-label="返回客厅">‹</button><div class="chat-person"><strong>小鲸</strong></div><button class="chat-history-btn" aria-label="聊天设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></button></header>
+:`<div class="chat-safe"></div><header class="chat-top"><button class="chat-return" aria-label="返回客厅">‹</button><div class="chat-person"><strong>${partnerName}</strong></div><button class="chat-history-btn" aria-label="聊天设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></button></header>
 <div class="chat-conversation"><div class="chat-feed-preview"></div><div class="chat-hint" role="status" aria-live="polite"></div><div class="chat-composer"><textarea class="chat-input" aria-label="输入消息" placeholder="写点什么…" rows="1"></textarea><button class="chat-send-preview">发送</button></div></div>
 <section class="chat-settings" hidden><div class="history-title"><button class="settings-back" aria-label="返回聊天">‹</button><strong>聊天设置</strong><span></span></div><div class="chat-options"><button class="open-history">聊天记录 <span>›</span></button><button class="wallpaper-upload">更换壁纸 <span>›</span></button><button class="wallpaper-reset">恢复默认壁纸 <span>›</span></button><button class="chat-clear-history">清空聊天记录 <span>›</span></button><input class="wallpaper-file" type="file" accept="image/*" hidden><p class="wallpaper-status" role="status"></p></div></section><section class="chat-history" hidden><div class="history-title"><button class="history-back" aria-label="返回聊天设置">‹</button><strong>聊天记录</strong><span></span></div><div class="history-content"><input class="history-search" type="search" aria-label="搜索聊天记录" placeholder="搜索聊天记录"><div class="history-date-row"><label for="history-day">查看日期</label><input id="history-day" class="history-date" type="date" aria-label="选择日期"><button class="history-date-clear" type="button">全部</button></div><div class="history-results"></div></div></section><section class="crop-editor" hidden><div class="crop-header"><span></span><strong>裁剪壁纸</strong><span></span></div><div class="crop-area"><div class="crop-viewport"><canvas class="crop-canvas" aria-label="拖动选框上下移动"></canvas></div><p class="crop-error" role="status"></p></div><div class="crop-footer"><label class="crop-height-label">裁剪高度<input class="crop-height" type="range" min="10" max="100" value="80" aria-label="裁剪框高度"></label><div class="crop-actions"><button class="crop-back">取消</button><button class="crop-confirm">应用壁纸</button></div></div></section>`;
 stage.append(overlay);
@@ -19,7 +22,7 @@ const feed=overlay.querySelector('.chat-feed-preview'),history=overlay.querySele
 const settings=overlay.querySelector('.chat-settings'),fileInput=overlay.querySelector('.wallpaper-file'),wallpaperStatus=overlay.querySelector('.wallpaper-status'),clearHistoryBtn=overlay.querySelector('.chat-clear-history');
 let clearArmed=false;
 function resetClearBtn(){clearArmed=false;clearHistoryBtn.classList.remove('danger');clearHistoryBtn.innerHTML=isEn?'Clear Chat History <span>›</span>':'清空聊天记录 <span>›</span>';}
-clearHistoryBtn.addEventListener('click',()=>{if(!clearArmed){clearArmed=true;clearHistoryBtn.classList.add('danger');clearHistoryBtn.innerHTML=isEn?'Confirm Clear <span>›</span>':'确认清空 <span>›</span>';return;}resetClearBtn();if(native)nativeSend('history-delete',{all:true});else feed.replaceChildren();wallpaperStatus.textContent=isEn?'Chat history cleared':'聊天记录已清空';});
+clearHistoryBtn.addEventListener('click',()=>{if(!clearArmed){clearArmed=true;clearHistoryBtn.classList.add('danger');clearHistoryBtn.innerHTML=isEn?'Confirm Clear <span>›</span>':'确认清空 <span>›</span>';return;}resetClearBtn();if(native)nativeSend('history-delete',{all:true,character_id:character});else feed.replaceChildren();wallpaperStatus.textContent=isEn?'Chat history cleared':'聊天记录已清空';});
 let openTimer;
 function localDate(date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`}
 function attachTime(row,date){row.dataset.day=localDate(date);const time=document.createElement('time');time.className='message-time';time.dateTime=date.toISOString();time.textContent=`${String(date.getMonth()+1).padStart(2,'0')}/${String(date.getDate()).padStart(2,'0')} ${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`;row.append(time)}
@@ -30,7 +33,7 @@ overlay.querySelector('.chat-return').addEventListener('click',()=>{player?.stop
 overlay.querySelector('.chat-history-btn').addEventListener('click',()=>{resetClearBtn();wallpaperStatus.textContent='';settings.hidden=false;overlay.querySelector('.settings-back').focus()});
 overlay.querySelector('.settings-back').addEventListener('click',()=>{settings.hidden=true;overlay.querySelector('.chat-history-btn').focus()});
 const historySearch=overlay.querySelector('.history-search'),historyDate=overlay.querySelector('.history-date'),results=overlay.querySelector('.history-results');
-function updateHistory(){const query=historySearch.value.trim().toLowerCase();results.replaceChildren();const rows=[...feed.querySelectorAll('.chat-message')];let count=0;for(const row of rows){const voice=row.querySelector('.voice-bubble'),text=voice?voice.dataset.transcript:row.querySelector('.chat-balloon')?.textContent||'';if(!text.toLowerCase().includes(query)||(historyDate.value&&row.dataset.day!==historyDate.value))continue;count++;const item=document.createElement('button');item.className='history-message';const who=document.createElement('strong'),body=document.createElement('span');who.textContent=row.classList.contains('mine')?(isEn?'Me':'我'):(isEn?'Xiaojing':'小鲸');body.textContent=voice?(isEn?'Voice · ':'语音 · ')+text:text;const time=document.createElement('time');time.className='history-message-time';time.textContent=row.querySelector('.message-time')?.textContent||'';item.append(who,time,body);item.addEventListener('click',()=>{history.hidden=true;settings.hidden=true;row.scrollIntoView({block:'center'});row.classList.add('history-highlight');setTimeout(()=>row.classList.remove('history-highlight'),1500)});results.append(item)}if(!count){const empty=document.createElement('p');empty.className='history-empty';empty.textContent=isEn?'No matching messages':'没有找到相关记录';results.append(empty)}}
+function updateHistory(){const query=historySearch.value.trim().toLowerCase();results.replaceChildren();const rows=[...feed.querySelectorAll('.chat-message')];let count=0;for(const row of rows){const voice=row.querySelector('.voice-bubble'),text=voice?voice.dataset.transcript:row.querySelector('.chat-balloon')?.textContent||'';if(!text.toLowerCase().includes(query)||(historyDate.value&&row.dataset.day!==historyDate.value))continue;count++;const item=document.createElement('button');item.className='history-message';const who=document.createElement('strong'),body=document.createElement('span');who.textContent=row.classList.contains('mine')?(isEn?'Me':'我'):partnerName;body.textContent=voice?(isEn?'Voice · ':'语音 · ')+text:text;const time=document.createElement('time');time.className='history-message-time';time.textContent=row.querySelector('.message-time')?.textContent||'';item.append(who,time,body);item.addEventListener('click',()=>{history.hidden=true;settings.hidden=true;row.scrollIntoView({block:'center'});row.classList.add('history-highlight');setTimeout(()=>row.classList.remove('history-highlight'),1500)});results.append(item)}if(!count){const empty=document.createElement('p');empty.className='history-empty';empty.textContent=isEn?'No matching messages':'没有找到相关记录';results.append(empty)}}
 overlay.querySelector('.open-history').addEventListener('click',()=>{historySearch.value='';historyDate.value='';updateHistory();history.hidden=false;historySearch.focus()});
 overlay.querySelector('.history-back').addEventListener('click',()=>{history.hidden=true;overlay.querySelector('.open-history').focus()});historySearch.addEventListener('input',updateHistory);historyDate.addEventListener('change',updateHistory);overlay.querySelector('.history-date-clear').addEventListener('click',()=>{historyDate.value='';updateHistory()});
 const WALLPAPER_KEY='xiaojing.chat.wallpaper.demo.v1';
@@ -64,7 +67,28 @@ for(const voice of overlay.querySelectorAll('.voice-bubble')){
  voice.addEventListener('click',()=>{if(voiceLong){voiceLong=false;return}closeVoiceMenus();if(!player){hint.textContent='当前设备不支持示例语音播放';return}hint.textContent='';player.toggle(voice,voice.dataset.transcript)});
 }
 function makeIdem(){if(globalThis.crypto?.randomUUID)return globalThis.crypto.randomUUID();return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=(Math.random()*16)|0;return (c==='x'?r:(r&0x3)|0x8).toString(16);});}
-function sendText(){const value=input.value.trim();if(!value)return;if(native){const idem=makeIdem();input.dataset.sentValue=value;nativeSend('text',{text:value,idem});return;}const line=document.createElement('div');line.className='chat-message mine';const wrap=document.createElement('div'),bubble=document.createElement('div'),state=document.createElement('small'),avatar=document.createElement('div');bubble.className='chat-balloon';bubble.textContent=value;state.className='chat-unsent';state.textContent=isEn?'Not sent':'未发送';avatar.className='chat-self';avatar.textContent=isEn?'Me':'我';wrap.append(bubble,state);line.append(wrap,avatar);attachTime(line,new Date());feed.append(line);input.value='';feed.scrollTop=feed.scrollHeight;}
+let isReadOnly=false;
+// WK switches accounts by reloading. In a local art review the gallery remains mounted.
+const drafts=new Map();
+let scope='';
+stage.addEventListener('house-user',({detail:d})=>{
+ const key=JSON.stringify([d.accountId,d.characterId]);
+ if(scope!==key){
+  if(!native&&scope)drafts.set(scope,{pending:input.value,nodes:[...feed.childNodes]});
+  scope=key;character=d.characterId;
+  const saved=!native&&drafts.get(key);
+  feed.replaceChildren(...(saved?.nodes||[]));input.value=saved?.pending||'';
+  hint.textContent='';delete input.dataset.sentValue;
+ }
+ partnerName=d.name;
+ overlay.setAttribute('aria-label',partnerName+'聊天');
+ overlay.querySelector('.chat-person strong').textContent=partnerName;
+ if(!native){
+  isReadOnly=d.readOnly;send.disabled=input.disabled=isReadOnly;
+  if(isReadOnly)hint.textContent='手办已解绑，聊天记录只读';
+ }
+});
+function sendText(){if(isReadOnly){window.pilotTextReadOnly?.();return}const value=input.value.trim();if(!value)return;if(native){const idem=makeIdem();input.dataset.sentValue=value;nativeSend('text',{text:value,idem});return;}const line=document.createElement('div');line.className='chat-message mine';const wrap=document.createElement('div'),bubble=document.createElement('div'),state=document.createElement('small'),avatar=document.createElement('div');bubble.className='chat-balloon';bubble.textContent=value;state.className='chat-unsent';state.textContent=isEn?'Not sent':'未发送';avatar.className='chat-self';avatar.textContent=isEn?'Me':'我';wrap.append(bubble,state);line.append(wrap,avatar);attachTime(line,new Date());feed.append(line);input.value='';feed.scrollTop=feed.scrollHeight;}
 send.addEventListener('click',sendText);input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendText()}});
 overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!cropEditor.hidden)cropEditor.hidden=true;else if(!history.hidden)history.hidden=true;else if(!settings.hidden)settings.hidden=true;else{player?.stop();overlay.hidden=true;chatButton.focus()}}});
 
@@ -86,28 +110,41 @@ if(native){
    for(const turn of data.turns||[]){const ts=turn.at??turn.created??(Date.now()/1000);const date=new Date(ts*1000);const uText=turn.user_text??turn.userText??'';const aText=turn.assistant_text??turn.assistantText??'';const srcBadge=formatTurnSource(turn);addLive(turn,'mine',uText||((turn.userAudioBytes||0)>0?'（暂无文字）':''),date,srcBadge);if(turn.assistantStatus!=='waiting')addLive(turn,'theirs',aText||((turn.assistantAudioBytes||0)>0?'（暂无文字）':''),date,'')}
    if(!(data.turns||[]).length){const empty=document.createElement('p');empty.className='live-empty';empty.textContent='还没有聊天记录';feed.append(empty)}if(nearBottom)feed.scrollTop=feed.scrollHeight;
   }
-  const herName=data.herName||'小鲸';
+  const herName=data.herName||partnerName;
+  if(herName) partnerName=herName;
   overlay.querySelector('.chat-person strong').textContent=(data.thinking?'对方正在思考…':herName);
   if(batteryValue){batteryValue.textContent=data.batteryText||'--';}
   if(energyTrack&&energyValue&&data.usage){
    if(data.usage.byok_active===true){
     energyTrack.style.width='100%';
-    energyValue.textContent='自有 Key';
+    energyValue.textContent=isEn?'Own Key':'自有 Key';
     energyTrack.dataset.grade='byok';
-   }else{
-    const pct=Math.max(0,Math.min(100,Math.round((Number(data.usage.left_ratio)||0)*100)));
+   }else if(Number.isFinite(Number(data.usage.left_ratio))&&data.usage.left_ratio!==null&&data.usage.left_ratio!==undefined){
+    const pct=Math.max(0,Math.min(100,Math.round(Number(data.usage.left_ratio)*100)));
     energyTrack.style.width=`${pct}%`;
     energyValue.textContent=data.usage.grade==='blocked'?'0%':`${pct}%`;
     energyTrack.dataset.grade=data.usage.grade||'full';
+   }else{
+    // Unknown quota: never fabricate a percentage. Show pending receipt until the API reports left_ratio.
+    energyTrack.style.width='0%';
+    energyValue.textContent=isEn?'Pending receipt':'待接口回执';
+    energyTrack.dataset.grade='unknown';
    }
   }
   for(const b of feed.querySelectorAll('.live-voice')){const current=data.audioKey===b.dataset.id+':'+b.dataset.side;b.classList.toggle('voice-playing',current&&data.audioState==='playing');b.classList.toggle('voice-paused',current&&data.audioState==='paused');b.setAttribute('aria-label',current?(data.audioState==='playing'?'暂停语音':data.audioState==='paused'?'继续播放语音':'正在加载语音'):(Number(b.dataset.bytes)>0?'播放语音':'语音不可回放'))}
   homeStatus.textContent=data.recording?'正在听':data.preparing?'准备中…':data.state||'未连接';document.querySelector('.figure-status').classList.toggle('is-connected',!!data.connected);
+  const readOnlyMsg=isEn?'Figure unbound — history is read-only until re-paired':'小鲸手办已解绑，历史记录保持只读；重新绑定后恢复聊天';
+  isReadOnly=data.readOnly===true;
+  input.disabled=isReadOnly;
+  send.disabled=isReadOnly;
   const byokTip=data.usage?.byok_active===true?'正在使用你的 key':data.usage?.grade==='minimal'?'今日额度偏低':data.usage?.grade==='blocked'?'今日对话额度已用完，明天再来或切换自带 API Key':'';
-  const message=data.message||byokTip||(!data.connected?'请在设置中连接手办':'');if(message!==lastStatus){lastStatus=message;hint.textContent=message}
+  const disconnectedTip=data.figureActive===true&&!data.connected&&!isReadOnly?'请在设置中连接手办':'';
+  const message=isReadOnly?readOnlyMsg:(data.message||byokTip||disconnectedTip);if(message!==lastStatus){lastStatus=message;hint.textContent=message}
   const state=document.querySelector('.live-device-state');if(state)state.textContent=data.state||'未连接';
+  window.syncCharacterSwitcherFromPilot?.(data);
   window.syncSettingsFromPilot?.(data);
  };
+ window.pilotTextReadOnly=()=>{hint.textContent=isEn?'Figure unbound — history is read-only until re-paired':'小鲸手办已解绑，历史记录保持只读；重新绑定后恢复聊天'};
  window.pilotTextAccepted=()=>{if(input.value.trim()===input.dataset.sentValue)input.value='';delete input.dataset.sentValue};
  window.pilotTextUnavailable=()=>{hint.textContent='文字聊天暂未接入，请稍后再试'};
  window.pilotLocalSaveFailed=()=>{hint.textContent='手机本地保存失败，请重试'};

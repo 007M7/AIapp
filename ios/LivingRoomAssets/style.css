@@ -170,3 +170,14 @@ html:has(>body.s6-embed),body.s6-embed,.s6-embed .workspace,.s6-embed .stage{wid
 .chat-options,.history-row{border-radius:20px;border:1px solid rgba(15,35,68,.055);box-shadow:0 8px 24px -6px rgba(15,35,68,.045)}
 .chat-options>button{font-size:15px;color:#0c1b33;padding:15px 16px}
 .chat-options>button+button{border-top-color:rgba(15,35,68,.055)}
+
+/* ================= meu-first: 默认客厅主角 meu（无手办账号不出现小鲸素材） ================= */
+.stage.s6-stage .meu-hero{display:none;position:absolute;left:50%;bottom:25.6%;width:min(74%,calc(46dvh * 816 / 591));height:auto;z-index:4;transform:translateX(-50%) translate3d(calc(var(--hx,0) * -2px),calc(var(--hy,0) * -1.5px),0) scale(calc(1.032 + var(--hz,0) * .01));filter:brightness(var(--light,1)) sepia(var(--warm,0)) drop-shadow(0 10px 18px rgba(22,40,70,.18));transition:filter .5s;will-change:transform}
+.stage.s6-stage[data-character="meu"] .meu-hero{display:block}
+.stage.s6-stage[data-character="meu"] .s6-girl{display:none!important}
+.stage.s6-stage[data-character="meu"] .s6-contact-shadow{display:none}
+.stage.s6-stage[data-character="meu"] .figure-status{display:none!important}
+.stage.s6-stage[data-character="meu"] .dock .dock-toggle .mic-glass{background:linear-gradient(145deg,#eef5ff,#cfe2fa);color:#2f6dbd;box-shadow:inset 0 1px 3px #ffffffd9,0 4px 12px #35689640}
+.stage.s6-stage[data-character="meu"] .dock .dock-toggle svg{width:34px!important;height:34px!important}
+.stage.s6-stage[data-layout="wide"] .meu-hero{width:auto;height:clamp(240px,44dvh,620px);bottom:24.7%}
+@media(prefers-reduced-motion:reduce){.stage.s6-stage .meu-hero{transition:none!important}}

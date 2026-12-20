@@ -22,6 +22,8 @@ const COPY = {
     webSearch: '联网搜索',
     gQuota: '对话额度与 API Key',
     quotaLeft: (p) => `今日剩余 ${p}%`,
+    demoPreviewNote: '浏览器预览 · 以下为演示数据（非真实设备/接口回执）',
+    demoSuffix: '（演示）',
     usingByok: '正在使用你的 Key',
     gAccount: '账号',
     resetRel: '重新认识小鲸',
@@ -72,6 +74,7 @@ const COPY = {
     resetTitle: '重新认识小鲸',
     sendCode: '发送邮箱验证码',
     codeSent: '验证码已发送（预览码 123456）',
+    codeSentNative: '验证码已发送，请查收邮箱',
     codePh: '输入 6 位验证码',
     badCode: '请输入 6 位有效验证码',
     confirmReset: '确认清记忆',
@@ -102,6 +105,8 @@ const COPY = {
     webSearch: 'Web Search',
     gQuota: 'Usage & API Key',
     quotaLeft: (p) => `${p}% left today`,
+    demoPreviewNote: 'Browser preview · demo data only (not real device/API receipts)',
+    demoSuffix: ' · demo',
     usingByok: 'Using your API Key',
     gAccount: 'Account',
     resetRel: 'Reset Relationship',
@@ -152,6 +157,7 @@ const COPY = {
     resetTitle: 'Reset Relationship',
     sendCode: 'Send Email Code',
     codeSent: 'Verification code sent (demo: 123456)',
+    codeSentNative: 'Verification code sent to your email',
     codePh: '6-digit verification code',
     badCode: 'Enter a valid 6-digit code',
     confirmReset: 'Confirm Reset',
@@ -163,7 +169,7 @@ const COPY = {
 
 function maskEmail(raw) {
   const clean = (raw || '').trim();
-  if (!clean.includes('@')) return 'b***@aimeu.app';
+  if (!clean.includes('@')) return clean || '--';
   const [local, domain] = clean.split('@');
   const head = local.slice(0, 1) || 'u';
   return `${head}***@${domain || 'aimeu.app'}`;
@@ -196,25 +202,41 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     if (isNative) window.webkit?.messageHandlers?.pilot?.postMessage({ type, ...extras });
   };
 
-  const defaultFigureName = isEn ? 'Xiaojing' : '小鲸';
-  const initialConnected = params.get('connected') === '1';
-  const rawEmail = (params.get('email') || '').trim() || 'beta@aimeu.app';
-  const initUserName = (params.get('name') || '').trim() || (isEn ? 'Friend' : '小明');
-  const altEmail = rawEmail === 'work@aimeu.app' ? 'home@aimeu.app' : 'work@aimeu.app';
+  // Demo/preview values are ONLY for the standalone HTML preview (`nativePilot !== true`).
+  // In the real app every value below must come from a native receipt (params or pilot payload);
+  // unknown values stay unknown and are rendered as "pending receipt", never fabricated.
+  const demo = !isNative;
+  // Every numeric value shown only in preview/demo mode carries this suffix so the static
+  // preview can never be mistaken for a real device / API receipt.
+  const demoSuffix = demo ? t.demoSuffix : '';
+  const rawCharacterId = (params.get('character') || '').trim();
+  const initialCharacterId = rawCharacterId === 'xiaojing' ? 'xiaojing' : 'meu';
+  const defaultFigureName = initialCharacterId === 'xiaojing' ? (isEn ? 'Xiaojing' : '小鲸') : 'meu';
+  const rawEmail = (params.get('email') || '').trim();
+  const initUserName = (params.get('name') || '').trim();
+  const demoEmail = demo ? rawEmail || 'beta@aimeu.app' : rawEmail;
+  const demoUser = demo ? initUserName || (isEn ? 'Friend' : '小明') : initUserName;
+  const demoBirth = demo ? (params.get('birth') || '').trim() || '2000-01-01' : (params.get('birth') || '').trim();
   const state = {
+    characterId: initialCharacterId,
     herName: defaultFigureName,
-    userName: initUserName,
-    email: maskEmail(rawEmail),
-    birth: (params.get('birth') || '').trim() || '2000-01-01',
-    accounts: [
-      { email: rawEmail, name: initUserName, active: true },
-      { email: altEmail, name: isEn ? 'Star' : '小星', active: false },
-    ],
-    figures: initialConnected
-      ? [{ id: 'AIFIG-01', name: defaultFigureName, wifiSsid: 'Home-WiFi', batteryText: '92%', firmware: '0.5.20', online: true }]
+    userName: demoUser,
+    email: maskEmail(demoEmail),
+    birth: demoBirth,
+    accounts: demo
+      ? [
+          { email: demoEmail, name: demoUser, active: true },
+          { email: demoEmail === 'work@aimeu.app' ? 'home@aimeu.app' : 'work@aimeu.app', name: isEn ? 'Star' : '小星', active: false },
+        ]
+      : [{ email: demoEmail, name: demoUser, active: true }],
+    figures: demo && params.get('connected') === '1'
+      ? [{ id: 'AIFIG-01', name: defaultFigureName, wifiSsid: 'Home-WiFi', batteryText: '92%', firmware: '0.5.20', online: true, demo: true }]
       : [],
     webSearch: true,
-    usage: { leftRatio: 0.92, grade: 'full', byokActive: false, byokKey: '' },
+    usage: demo
+      ? { leftRatio: 0.92, grade: 'full', byokActive: false, byokKey: '' }
+      : { leftRatio: null, grade: null, byokActive: false, byokKey: '' },
+    pairing: { bleConnected: false, deviceName: '', ssid: '', wifiReady: false, accountBound: false, serviceReady: false, firmware: '' },
     activeView: 'main',
     pairStep: 1,
     pairMode: 'add',
@@ -222,6 +244,35 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     bleFound: false,
   };
 
+  const quotaKnown = () => typeof state.usage.leftRatio === 'number' && Number.isFinite(state.usage.leftRatio);
+  const quotaPct = () => (quotaKnown() ? Math.max(0, Math.min(100, Math.round(state.usage.leftRatio * 100))) : null);
+  const quotaText = () => {
+    if (state.usage.byokActive) return t.yourKeyTag;
+    const p = quotaPct();
+    if (p === null) return isEn ? 'Pending receipt' : '待接口回执';
+    const pctText = state.usage.grade === 'blocked' ? '0%' : `${p}%`;
+    return demo ? `${pctText}${demoSuffix}` : pctText;
+  };
+  const batteryTextOf = (fig) => {
+    if (!fig) return '--';
+    const raw = String(fig.batteryText || '').trim();
+    if (/^\d+(\.\d+)?%$/.test(raw)) return raw;
+    if (typeof fig.battery_pct === 'number' && Number.isFinite(fig.battery_pct)) return `${Math.round(fig.battery_pct)}%`;
+    return isEn ? '-- (pending device receipt)' : '--（待设备回执）';
+  };
+  const batteryPctOf = (fig) => {
+    const txt = batteryTextOf(fig);
+    const m = /^(\d+(?:\.\d+)?)%$/.exec(txt);
+    return m ? `${m[1]}%` : '0%';
+  };
+
+  const isMeu = () => state.characterId !== 'xiaojing';
+  const profileTitleText = () => (isMeu() ? (isEn ? 'Profile & Companion' : '个人与伙伴资料') : t.profileTitle);
+  const partnerNameLabel = () => (isMeu() ? (isEn ? 'Companion Name' : '伙伴昵称') : t.lblHerName);
+  const resetTitleText = () => (isMeu() ? (isEn ? 'Reset meu Memory' : '重新认识 meu') : t.resetRel);
+  const connectTitleText = () => (isMeu() ? (isEn ? 'Add or Connect Figure' : '添加或连接手办') : t.connectTitle);
+  const profileAvatarSrc = () => (isMeu() ? 'assets/aimeu-icon-1024.png' : 'assets/dock-avatar.png');
+  const codeSentText = () => (isNative ? t.codeSentNative : t.codeSent);
   const activeFigure = () => state.figures[0] || null;
   const isAnyConnected = () => state.figures.some((f) => f.online);
   const findFigure = (id) => state.figures.find((f) => f.id === id) || null;
@@ -255,9 +306,9 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
       statusEl.classList.toggle('is-connected', online);
       homeStatus.textContent = online ? t.connectedIdle : t.disconnected;
       if (batFill && batVal) {
-        const batText = first ? first.batteryText : '--';
-        batFill.style.width = online ? batText : '0%';
-        batVal.textContent = online ? batText : '--';
+        const batText = online ? batteryTextOf(first) : '--';
+        batFill.style.width = online ? batteryPctOf(first) : '0%';
+        batVal.textContent = batText;
       }
     }
     if (engFill && engVal) {
@@ -265,11 +316,15 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
         engFill.style.width = '100%';
         engVal.textContent = t.yourKeyTag;
         engFill.dataset.grade = 'byok';
-      } else {
-        const pct = Math.max(0, Math.min(100, Math.round((Number(state.usage.leftRatio) || 0) * 100)));
+      } else if (quotaKnown()) {
+        const pct = quotaPct();
         engFill.style.width = `${pct}%`;
         engVal.textContent = state.usage.grade === 'blocked' ? '0%' : `${pct}%`;
         engFill.dataset.grade = state.usage.grade || 'full';
+      } else {
+        engFill.style.width = '0%';
+        engVal.textContent = isEn ? 'Pending receipt' : '待接口回执';
+        engFill.dataset.grade = 'unknown';
       }
     }
     const chatStrong = document.querySelector('.chat-person strong');
@@ -305,7 +360,7 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     state.activeView = 'profile';
     subOverlay.hidden = false;
     subOverlay.replaceChildren();
-    subOverlay.append(makeSubHeader(t.profileTitle, closeSubPage));
+    subOverlay.append(makeSubHeader(profileTitleText(), closeSubPage));
 
     const body = el('div', 'settings-scroll');
     const card = el('div', 'settings-card settings-form-card');
@@ -319,7 +374,7 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     uWrap.append(uInp);
 
     const hWrap = el('label', 'settings-field');
-    hWrap.append(el('span', 'settings-field-lbl', t.lblHerName));
+    hWrap.append(el('span', 'settings-field-lbl', partnerNameLabel()));
     const hInp = document.createElement('input');
     hInp.type = 'text';
     hInp.maxLength = 10;
@@ -368,7 +423,7 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     state.pairStep = startStep;
     state.pairMode = mode;
     state.editingFigureId = targetId;
-    state.bleFound = startStep > 1;
+    state.bleFound = state.pairing.bleConnected || startStep > 1;
     subOverlay.hidden = false;
     renderPairSub();
   }
@@ -376,10 +431,14 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
   function renderPairSub() {
     clearTimeout(bleTimer);
     clearTimeout(wifiTimer);
+    const pw0 = state.pairing;
+    state.pairSig = JSON.stringify([state.pairStep, pw0.bleConnected, pw0.scanning, pw0.found, pw0.ssid, pw0.wifiReady, pw0.message, pw0.firmware, pw0.serviceReady]);
     subOverlay.replaceChildren();
     const editingFig = state.editingFigureId ? findFigure(state.editingFigureId) : null;
     const backFn = state.pairMode === 'switchWifi' && editingFig ? () => openDeviceSub(editingFig.id) : closeSubPage;
     subOverlay.append(makeSubHeader(state.pairMode === 'switchWifi' ? t.switchWifi : t.pairTitle, backFn));
+    const L = (zh, en) => (isEn ? en : zh);
+    const pairing = state.pairing;
 
     const body = el('div', 'settings-scroll pair-flow');
     if (state.pairStep === 1) {
@@ -389,15 +448,16 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
       img.alt = '';
       hero.append(img);
 
+      const found = pairing.bleConnected || state.bleFound;
       const bleCard = el('button', 's-ble-card');
       bleCard.type = 'button';
-      const bleId = el('span', 's-ble-id', state.bleFound ? t.bleFound : t.bleScanning);
-      const blePill = el('span', `s-ble-pill${state.bleFound ? ' found' : ''}`, state.bleFound ? t.bleFoundPill : t.bleScanningPill);
+      const bleId = el('span', 's-ble-id', found ? t.bleFound : (pairing.scanning ? t.bleScanning : L('点此搜索附近的手办', 'Tap to search for your figure')));
+      const blePill = el('span', `s-ble-pill${found ? ' found' : ''}`, found ? t.bleFoundPill : (pairing.scanning ? t.bleScanningPill : L('搜索', 'Search')));
       bleCard.append(bleId, blePill);
 
       const nextBtn = el('button', 'btn-glass-ios', t.next);
       nextBtn.type = 'button';
-      nextBtn.disabled = !state.bleFound;
+      nextBtn.disabled = !found;
 
       const markFound = () => {
         state.bleFound = true;
@@ -406,110 +466,146 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
         blePill.classList.add('found');
         nextBtn.disabled = false;
       };
-      bleCard.addEventListener('click', markFound);
-      if (!state.bleFound) bleTimer = setTimeout(markFound, motion.matches ? 80 : 650);
+      bleCard.addEventListener('click', () => {
+        if (isNative) {
+          // Real BLE scan: the list is filled only by `pairing.found` receipts from Swift.
+          nativeSend('ble-scan');
+          return;
+        }
+        if (!state.bleFound) bleTimer = setTimeout(markFound, motion.matches ? 80 : 650);
+      });
+      if (!found && !isNative) bleTimer = setTimeout(markFound, motion.matches ? 80 : 650);
+
+      // Real discovered devices (native): connect by tapping one. No synthetic device list.
+      const foundList = el('div', 's-wifi-list');
+      const discovered = Array.isArray(pairing.found) ? pairing.found : [];
+      if (isNative && !found && discovered.length > 0) {
+        discovered.forEach((dev) => {
+          const row = el('button', 's-wifi-row');
+          row.type = 'button';
+          const nm = el('span', 's-wifi-name', dev.name || L('手办', 'Figure'));
+          row.append(nm);
+          row.addEventListener('click', () => nativeSend('ble-connect', { id: dev.id }));
+          foundList.append(row);
+        });
+      } else {
+        foundList.hidden = true;
+      }
+
+      const pairTip = el('p', 'settings-status');
+      pairTip.setAttribute('role', 'status');
+      if (isNative) {
+        pairTip.textContent = pairing.bleConnected
+          ? L('蓝牙已连接，可继续下一步', 'Bluetooth connected. Continue to the next step.')
+          : (pairing.message || (pairing.scanning ? t.bleScanning : L('等待真实蓝牙扫描回执', 'Waiting for a real BLE receipt')));
+      }
 
       nextBtn.addEventListener('click', () => {
+        if (isNative && !pairing.bleConnected) return;
         state.pairStep = 2;
         renderPairSub();
       });
-      body.append(hero, el('h2', 'pair-title', t.pair1Title), el('p', 'pair-sub', t.pair1Sub), bleCard, nextBtn);
+      body.append(hero, el('h2', 'pair-title', t.pair1Title), el('p', 'pair-sub', t.pair1Sub), bleCard, foundList, pairTip, nextBtn);
     } else if (state.pairStep === 2) {
+      // Firmware currently exposes no Wi-Fi scan op: the SSID is typed by the user and sent via
+      // the BLE `wifi` command; step 3 is entered only after a real `wifi && ready` receipt.
       const scanHead = el('div', 's-wifi-head');
-      const scanLbl = el('span', '', t.wifiScanLabel);
-      const rescanBtn = el('button', 's-wifi-rescan', t.wifiRescan);
-      rescanBtn.type = 'button';
-      rescanBtn.addEventListener('click', () => {
-        clearTimeout(wifiTimer);
-        scanLbl.textContent = t.wifiScanning;
-        wifiTimer = setTimeout(() => { scanLbl.textContent = t.wifiScanLabel; }, motion.matches ? 60 : 450);
-      });
-      scanHead.append(scanLbl, rescanBtn);
+      scanHead.append(el('span', '', L('网络名称（SSID）', 'Network name (SSID)')));
+      const currentSsid = pairing.ssid || editingFig?.wifiSsid || '';
+      if (currentSsid) scanHead.append(el('span', 's-ble-pill', currentSsid));
 
-      let chosenSsid = editingFig?.wifiSsid || 'Home-WiFi';
       const list = el('div', 's-wifi-list');
-      list.setAttribute('role', 'listbox');
-      const networks = [
-        { ssid: 'Home-WiFi', label: 'Home-WiFi' },
-        { ssid: 'Study-Net', label: 'Study-Net' },
-        { ssid: 'iPhone', label: t.wifiHotspot },
-      ];
-      const rows = [];
-      for (const net of networks) {
-        const row = el('button', `s-wifi-row${chosenSsid === net.ssid ? ' selected' : ''}`);
-        row.type = 'button';
-        row.setAttribute('role', 'option');
-        row.setAttribute('aria-selected', String(chosenSsid === net.ssid));
-        row.innerHTML = `<span class="s-wifi-name"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0M12 19.5h.01"/></svg>`;
-        row.querySelector('.s-wifi-name').textContent = net.label;
-        row.addEventListener('click', () => {
-          chosenSsid = net.ssid;
-          for (const r of rows) {
-            const active = r === row;
-            r.classList.toggle('selected', active);
-            r.setAttribute('aria-selected', String(active));
-          }
-        });
-        rows.push(row);
-        list.append(row);
-      }
+      list.hidden = true;
 
       const passCard = el('div', 'settings-card settings-form-card');
+      const ssidWrap = el('label', 'settings-field');
+      ssidWrap.append(el('span', 'settings-field-lbl', L('Wi-Fi 名称', 'Wi-Fi SSID')));
+      const ssidInp = document.createElement('input');
+      ssidInp.type = 'text';
+      ssidInp.autocomplete = 'off';
+      ssidInp.placeholder = L('输入 2.4GHz 网络名称', 'Enter 2.4GHz network name');
+      ssidInp.value = isNative ? (editingFig?.wifiSsid && /^[\x20-\x7e]+$/.test(editingFig.wifiSsid) ? editingFig.wifiSsid : '') : 'Home-WiFi';
+      ssidWrap.append(ssidInp);
+
       const passWrap = el('label', 'settings-field');
       passWrap.append(el('span', 'settings-field-lbl', t.wifiPassLabel));
       const passInp = document.createElement('input');
       passInp.type = 'password';
-      passInp.value = '••••••••';
+      passInp.value = isNative ? '' : '••••••••';
       passInp.placeholder = t.wifiPassPh;
       passWrap.append(passInp);
-      passCard.append(passWrap);
+      passCard.append(ssidWrap, passWrap);
 
-      const err = el('p', 'settings-status err');
+      const err = el('p', 'settings-status');
       err.setAttribute('role', 'status');
       const connBtn = el('button', 'btn-glass-ios', t.connectBtn);
       connBtn.type = 'button';
       connBtn.addEventListener('click', () => {
-        if (!passInp.value.trim()) {
+        const ssid = ssidInp.value.trim();
+        const pwd = passInp.value;
+        if (!ssid) {
+          err.classList.add('err');
+          err.textContent = L('请输入 Wi-Fi 名称', 'Enter the Wi-Fi name');
+          return;
+        }
+        if (!pwd.trim()) {
+          err.classList.add('err');
           err.textContent = t.badWifiPass;
           return;
         }
-        if (state.pairMode === 'switchWifi' && editingFig) {
-          editingFig.wifiSsid = chosenSsid;
-          editingFig.online = true;
-          nativeSend('settings', { deviceId: editingFig.id, ssid: chosenSsid });
+        if (!isNative) {
+          // Preview/demo only: keep the old in-memory behaviour when nativePilot is absent.
+          if (state.pairMode === 'switchWifi' && editingFig) {
+            editingFig.wifiSsid = ssid;
+            editingFig.online = true;
+            state.figures = state.figures.map((f) => (f.id === editingFig.id ? { ...f, wifiSsid: ssid, online: true } : f));
+            syncLivingRoom();
+            openDeviceSub(editingFig.id);
+            return;
+          }
+          state.figures.push({ id: `DEMO-${state.figures.length + 1}`, name: state.herName, wifiSsid: ssid, batteryText: '--（待设备回执）', firmware: '--', online: true });
           syncLivingRoom();
-          openDeviceSub(editingFig.id);
+          state.pairStep = 3;
+          renderPairSub();
           return;
         }
-        const idx = state.figures.length;
-        const newFig = {
-          id: `AIFIG-0${idx + 1}`,
-          name: idx === 0 ? state.herName : `${state.herName} #${idx + 1}`,
-          wifiSsid: chosenSsid,
-          batteryText: idx === 0 ? '92%' : '88%',
-          firmware: '0.5.20',
-          online: true,
-        };
-        state.figures.push(newFig);
-        nativeSend('settings', { deviceId: newFig.id, ssid: chosenSsid });
-        syncLivingRoom();
-        state.pairStep = 3;
-        renderPairSub();
+        err.classList.remove('err');
+        err.textContent = L('已发送到设备，等待回执…', 'Sent to device. Waiting for receipt…');
+        state.pairing.pendingSsid = ssid;
+        nativeSend('wifi-connect', { deviceId: editingFig?.id || state.figures[0]?.id || '', ssid, password: pwd });
       });
       body.append(el('h2', 'pair-title', t.pair2Title), el('p', 'pair-sub', t.pair2Sub), scanHead, list, passCard, err, connBtn);
     } else {
+      const okAll = isNative ? (pairing.bleConnected && pairing.wifiReady) : true;
       const ready = el('div', 'pair-ready');
       const badge = el('div', 'pair-ready-badge');
       const av = document.createElement('img');
       av.src = 'assets/dock-avatar-2.png';
       av.alt = '';
-      const ok = el('span', 'pair-ready-ok', '✓');
+      const ok = el('span', 'pair-ready-ok', okAll ? '✓' : '…');
       badge.append(av, ok);
       const doneBtn = el('button', 'btn-glass-ios', t.done);
       doneBtn.type = 'button';
-      doneBtn.addEventListener('click', closeSubPage);
-      ready.append(badge, el('h2', 'pair-title', t.pair3Title), el('p', 'pair-sub', t.pair3Sub));
-      body.append(ready, doneBtn);
+      doneBtn.addEventListener('click', () => {
+        if (isNative) nativeSend('refresh-devices');
+        closeSubPage();
+      });
+      ready.append(badge, el('h2', 'pair-title', okAll ? t.pair3Title : L('等待设备确认', 'Waiting for the device')), el('p', 'pair-sub', t.pair3Sub));
+      body.append(ready);
+      if (isNative) {
+        const list = el('div', 'settings-card');
+        const addKv = (k, v) => {
+          const row = el('div', 'settings-row static');
+          row.append(el('span', 'settings-row-title', k), el('span', 'settings-row-val', v));
+          list.append(row);
+        };
+        addKv(L('蓝牙连接', 'Bluetooth'), pairing.bleConnected ? L('已连接', 'Connected') : L('未连接', 'Disconnected'));
+        addKv(L('联网状态', 'Wi-Fi'), pairing.wifiReady ? `${pairing.ssid || '--'} · ${L('已就绪', 'Ready')}` : L('等待设备回执', 'Pending device receipt'));
+        addKv(L('账号绑定', 'Account binding'), state.figures.length > 0 ? L(`已绑定 ${state.figures.length} 台`, `${state.figures.length} bound`) : L('待服务端绑定回执', 'Pending server bind receipt'));
+        addKv(L('语音服务', 'Voice service'), pairing.serviceReady === true ? L('已就绪', 'Ready') : L('待服务端回执', 'Pending server receipt'));
+        body.append(list);
+      }
+      body.append(doneBtn);
     }
     subOverlay.append(body);
   }
@@ -530,11 +626,12 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
       row.append(el('span', 'settings-row-title', k), el('span', 'settings-row-val', v));
       card.append(row);
     };
+    const demoMark = (v) => (fig.demo ? `${v}${demoSuffix}` : v);
     addKv(t.lblHerName, fig.name);
-    addKv(t.deviceConn, fig.online ? t.connected : t.disconnected);
-    addKv(t.deviceWifi, fig.wifiSsid === 'iPhone' ? t.wifiHotspot : fig.wifiSsid);
-    addKv(t.deviceBattery, fig.batteryText);
-    addKv(t.deviceFw, fig.firmware);
+    addKv(t.deviceConn, demoMark(fig.online ? t.connected : t.disconnected));
+    addKv(t.deviceWifi, demoMark(fig.wifiSsid ? (fig.wifiSsid === 'iPhone' ? t.wifiHotspot : fig.wifiSsid) : (isEn ? 'Pending device receipt' : '待设备回执')));
+    addKv(t.deviceBattery, demoMark(batteryTextOf(fig)));
+    addKv(t.deviceFw, demoMark(fig.firmware && fig.firmware !== '' ? fig.firmware : (isEn ? 'Pending device receipt' : '待设备回执')));
 
     const actionCard = el('div', 'settings-card settings-actions-card');
     const switchBtn = el('button', 'settings-row');
@@ -571,13 +668,13 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     subOverlay.append(makeSubHeader(t.byokTitle, closeSubPage));
 
     const body = el('div', 'settings-scroll');
-    const pct = state.usage.byokActive ? 100 : Math.max(0, Math.min(100, Math.round(state.usage.leftRatio * 100)));
+    const pct = state.usage.byokActive ? 100 : (quotaPct() ?? 0);
 
     const quotaCard = el('div', 'settings-card settings-quota-card');
     const qHead = el('div', 'settings-quota-head');
     qHead.append(
       el('span', '', state.usage.byokActive ? t.byokActiveLabel : t.byokBarLabel),
-      el('strong', '', state.usage.byokActive ? t.yourKeyTag : `${pct}%`),
+      el('strong', '', quotaText()),
     );
     const barTrack = el('div', 'settings-quota-track');
     const barFill = el('span', 'settings-quota-fill');
@@ -649,7 +746,7 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     state.activeView = 'reset';
     subOverlay.hidden = false;
     subOverlay.replaceChildren();
-    subOverlay.append(makeSubHeader(t.resetTitle, closeSubPage));
+    subOverlay.append(makeSubHeader(resetTitleText(), closeSubPage));
 
     const body = el('div', 'settings-scroll');
     const vCard = el('div', 'settings-card settings-form-card');
@@ -661,9 +758,9 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     sendBtn.addEventListener('click', () => {
       nativeSend('confirm-code', { purpose: 'reset_confirm' });
       codeStatus.classList.remove('err');
-      codeStatus.textContent = t.codeSent;
+      codeStatus.textContent = codeSentText();
     });
-    sendRow.append(el('strong', '', t.resetTitle), sendBtn);
+    sendRow.append(el('strong', '', resetTitleText()), sendBtn);
 
     const cInp = document.createElement('input');
     cInp.type = 'text';
@@ -738,16 +835,23 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     const profileBtn = el('button', 'settings-profile-card');
     profileBtn.type = 'button';
     const av = document.createElement('img');
-    av.src = 'assets/dock-avatar.png';
+    av.src = profileAvatarSrc();
     av.alt = '';
     const pCopy = el('div', 'settings-profile-copy');
     pCopy.append(
       el('strong', '', state.herName),
-      el('span', '', `${state.userName} · ${state.email}`),
+      el('span', '', `${state.userName || (isEn ? 'Not set' : '未设置')} · ${state.email || '--'}`),
     );
     profileBtn.append(av, pCopy, el('span', 'settings-chevron', '›'));
     profileBtn.addEventListener('click', openProfileSub);
     scrollBody.append(profileBtn);
+
+    if (demo) {
+      const demoNote = el('p', 'settings-status center', t.demoPreviewNote);
+      demoNote.setAttribute('role', 'note');
+      demoNote.id = 'settings-demo-note';
+      scrollBody.append(demoNote);
+    }
 
     // Group 1: My Figures (1 figure -> 1 account, 1 account -> N figures)
     scrollBody.append(el('div', 'settings-group-label', t.gFigure));
@@ -759,7 +863,7 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
       iconBox.setAttribute('aria-hidden', 'true');
       iconBox.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18l6-5-12-9m0 10 12-9-6-5"/></svg>`;
       const devCopy = el('span', 'settings-device-copy');
-      devCopy.append(el('strong', '', t.connectTitle), el('small', '', t.connectSub));
+      devCopy.append(el('strong', '', connectTitleText()), el('small', '', t.connectSub));
       const liveBadge = el('span', 'live-device-state', t.disconnected);
       connectBtn.append(iconBox, devCopy, liveBadge, el('span', 'settings-chevron', '›'));
       connectBtn.addEventListener('click', () => openPairSub(1, 'add'));
@@ -772,8 +876,8 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
         iconBox.setAttribute('aria-hidden', 'true');
         iconBox.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18l6-5-12-9m0 10 12-9-6-5"/></svg>`;
         const devCopy = el('span', 'settings-device-copy');
-        const netLabel = fig.wifiSsid === 'iPhone' ? t.wifiHotspot : fig.wifiSsid;
-        devCopy.append(el('strong', '', fig.name), el('small', '', `${netLabel} · ${t.batteryShort} ${fig.batteryText}`));
+        const netLabel = fig.wifiSsid ? (fig.wifiSsid === 'iPhone' ? t.wifiHotspot : fig.wifiSsid) : (isEn ? 'Pending receipt' : '待设备回执');
+        devCopy.append(el('strong', '', fig.name), el('small', '', `${netLabel} · ${t.batteryShort} ${batteryTextOf(fig)}${fig.demo ? demoSuffix : ''}`));
         const stateLbl = el('span', `${idx === 0 ? 'live-device-state' : 'settings-row-val'}${fig.online ? ' is-on' : ''}`, fig.online ? t.connected : t.disconnected);
         figBtn.append(iconBox, devCopy, stateLbl, el('span', 'settings-chevron', '›'));
         figBtn.addEventListener('click', () => openDeviceSub(fig.id));
@@ -802,9 +906,9 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     const quotaCard = el('div', 'settings-card');
     const quotaRow = el('button', 'settings-row');
     quotaRow.type = 'button';
-    const qPct = Math.max(0, Math.min(100, Math.round(state.usage.leftRatio * 100)));
+    const qPct = quotaPct();
     quotaRow.append(
-      el('span', 'settings-row-title', state.usage.byokActive ? t.usingByok : t.quotaLeft(qPct)),
+      el('span', 'settings-row-title', state.usage.byokActive ? t.usingByok : (qPct === null ? (isEn ? 'Daily quota: pending receipt' : '今日额度：待接口回执') : `${t.quotaLeft(qPct)}${demo ? demoSuffix : ''}`)),
       el('span', 'settings-chevron', '›'),
     );
     quotaRow.addEventListener('click', openByokSub);
@@ -817,7 +921,7 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
 
     const resetRow = el('button', 'settings-row');
     resetRow.type = 'button';
-    resetRow.append(el('span', 'settings-row-title', t.resetRel), el('span', 'settings-chevron', '›'));
+    resetRow.append(el('span', 'settings-row-title', resetTitleText()), el('span', 'settings-chevron', '›'));
     resetRow.addEventListener('click', openResetSub);
 
     const accTip = el('p', 'settings-status center');
@@ -847,31 +951,50 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
 
   window.syncSettingsFromPilot = (data) => {
     if (!data || typeof data !== 'object') return;
+    if (data.characterId === 'xiaojing' || data.characterId === 'meu') {
+      state.characterId = data.characterId;
+    }
     if (data.herName) state.herName = data.herName;
     if (data.userName) state.userName = data.userName;
     if (data.birth) state.birth = data.birth;
     if (Array.isArray(data.figures)) {
-      state.figures = data.figures;
-    } else if (typeof data.connected === 'boolean') {
-      if (data.connected && state.figures.length === 0) {
-        state.figures.push({
-          id: 'AIFIG-01',
-          name: state.herName,
-          wifiSsid: data.wifiSsid || 'Home-WiFi',
-          batteryText: data.batteryText || '92%',
-          firmware: '0.5.20',
-          online: true,
-        });
-      } else if (state.figures[0]) {
-        state.figures[0].online = data.connected;
-        if (data.batteryText) state.figures[0].batteryText = data.batteryText;
-        if (data.wifiSsid) state.figures[0].wifiSsid = data.wifiSsid;
+      // Authoritative device list from the native account receipt; never synthesize an entry.
+      state.figures = data.figures.map((f) => ({
+        id: String(f.id || f.deviceId || f.device_id || ''),
+        name: f.name || state.herName,
+        wifiSsid: f.wifiSsid || '',
+        batteryText: f.batteryText || '',
+        battery_pct: typeof f.battery_pct === 'number' ? f.battery_pct : undefined,
+        firmware: f.firmware || '',
+        online: f.online === true,
+      }));
+    }
+    if (data.pairing && typeof data.pairing === 'object') {
+      state.pairing = { ...state.pairing, ...data.pairing };
+      state.bleFound = state.pairing.bleConnected === true;
+      // Advance/refresh pairing subpage on real receipts only, and only when something changed
+      // (re-rendering on every 1.5s BLE poll would wipe what the user is typing).
+      if (!settingsPage.hidden && state.activeView === 'pair') {
+        const pw = state.pairing;
+        let nextStep = state.pairStep;
+        if (state.pairStep === 1 && pw.bleConnected) nextStep = 2;
+        if (state.pairStep === 2 && pw.wifiReady && (!pw.pendingSsid || pw.ssid === pw.pendingSsid) && isNative) {
+          state.pairing.pendingSsid = '';
+          nextStep = 3;
+        }
+        const sig = JSON.stringify([nextStep, pw.bleConnected, pw.scanning, pw.found, pw.ssid, pw.wifiReady, pw.message, pw.firmware, pw.serviceReady]);
+        if (nextStep !== state.pairStep || sig !== state.pairSig) {
+          state.pairStep = nextStep;
+          renderPairSub();
+        }
       }
     }
     if (data.usage) {
       if (typeof data.usage.byok_active === 'boolean') state.usage.byokActive = data.usage.byok_active;
-      if (Number.isFinite(Number(data.usage.left_ratio))) state.usage.leftRatio = Number(data.usage.left_ratio);
-      if (data.usage.grade) state.usage.grade = data.usage.grade;
+      if (data.usage.left_ratio === null) state.usage.leftRatio = null;
+      else if (typeof data.usage.left_ratio === 'number' && Number.isFinite(data.usage.left_ratio)) state.usage.leftRatio = data.usage.left_ratio;
+      if (data.usage.grade === null) state.usage.grade = null;
+      else if (data.usage.grade) state.usage.grade = data.usage.grade;
     }
     if (data.settings && typeof data.settings.web_search === 'boolean') {
       state.webSearch = data.settings.web_search;

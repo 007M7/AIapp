@@ -1,6 +1,7 @@
 import { WeatherRenderer, WEATHER, daylight } from './weather.mjs';
 import { roomLighting } from './lighting.mjs';
-import { initDiary } from './diary-ui.mjs?v=20261207c';
+import { initDiary } from './diary-ui.mjs?v=20261215a';
+import { createStageBridge, CONFIRMED_HOLIDAYS, normalizeHoliday } from './core/stage-bridge.mjs?v=20261220a';
 
 const stage = document.querySelector('.stage');
 const roomImg = document.querySelector('.room');
@@ -18,7 +19,10 @@ if (studioSafeTop > 0) {
   document.documentElement.style.setProperty('--studio-safe-top', `${studioSafeTop}px`);
 }
 const isNative = window.nativePilot === true;
+const reviewPanorama = params.get('room') === 'r14';
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// meu-first default: ?character=xiaojing is the figure theme; every other / missing value is meu.
+const characterId = params.get('character') === 'xiaojing' ? 'xiaojing' : 'meu';
 
 if (isEn) {
   document.documentElement.lang = 'en';
@@ -70,12 +74,38 @@ function syncStageAspect() {
     stage.dataset.layout = mode;
   }
   if (roomImg) {
-    const targetSrc = isWide ? 'assets/s6-room-shell-wide.png' : 'assets/s6-room-shell.png';
+    const targetSrc = characterId === 'meu'
+      ? (isWide ? 'assets/meu-room-shell-wide.png' : 'assets/meu-room-shell.png')
+      : (isWide ? 'assets/s6-room-shell-wide.png' : 'assets/s6-room-shell.png');
     if (roomImg.getAttribute('src') !== targetSrc) {
       roomImg.setAttribute('src', targetSrc);
     }
   }
 }
+
+// meu-first: the brand companion has no figure sprite — the room renders meu's own shell and
+// static porcelain body. Only accounts that selected the Xiaojing figure theme see Xiaojing art.
+function applyCharacterTheme() {
+  document.body.dataset.character = characterId;
+  if (stage) stage.dataset.character = characterId;
+  if (characterId !== 'meu') return;
+  document.title = isEn ? "meu's Living Room" : 'meu 客厅';
+  if (girl) girl.setAttribute('aria-hidden', 'true');
+  const diaryLabel = isEn ? "meu's Notes" : 'meu 的手记';
+  const diaryBtn = document.querySelector('#wall-diary');
+  if (diaryBtn) { diaryBtn.setAttribute('aria-label', diaryLabel); diaryBtn.title = diaryLabel; }
+  const diaryTitle = document.querySelector('#diary-title');
+  if (diaryTitle) diaryTitle.textContent = diaryLabel;
+  const hero = document.querySelector('#meu-hero');
+  if (hero) hero.alt = 'meu';
+  // meu has no physical figure: hide the figure status card (battery/energy), and replace the
+  // mic/whale dock toggle icon with a neutral menu glyph (no phone voice key on screen).
+  const dockToggle = document.querySelector('.dock-toggle .mic-glass');
+  if (dockToggle) {
+    dockToggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:34px;height:34px"><circle cx="6" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="18" cy="12" r="1.8" fill="currentColor"/></svg>';
+  }
+}
+applyCharacterTheme();
 
 function syncLayoutMode() {
   if (isEmbed) {
@@ -104,13 +134,15 @@ if (!isNative && params.has('connected')) {
   if (statusEl && homeStatus) {
     statusEl.classList.toggle('is-connected', isConn);
     homeStatus.textContent = isConn ? (isEn ? 'Connected' : '已连接 · 待机中') : (isEn ? 'Disconnected' : '未连接');
+    // Browser-preview branch only (nativePilot never reaches here): never fabricate battery or
+    // quota numbers — a preview has no device/API receipt, so show explicit unknown states.
     if (batFill && batVal) {
-      batFill.style.width = isConn ? '92%' : '0%';
-      batVal.textContent = isConn ? '92%' : '--';
+      batFill.style.width = '0%';
+      batVal.textContent = '--';
     }
     if (engFill && engVal) {
-      engFill.style.width = '92%';
-      engVal.textContent = '92%';
+      engFill.style.width = '0%';
+      engVal.textContent = isEn ? 'Pending receipt' : '待接口回执';
     }
   }
 }
@@ -120,11 +152,24 @@ const state = {
   minute: initialTime.getHours() * 60 + initialTime.getMinutes(),
   weather: params.get('weather') || 'clear',
   action: 'idle',
-  decor: params.get('decor') || 'none',
+  decor: normalizeHoliday(params.get('decor') || 'none'),
   cycle: false,
   followClock: true,
   lamp: false
 };
+
+const stageBridge = createStageBridge({
+  characterId,
+  weather: state.weather,
+  minute: state.minute,
+  holiday: state.decor,
+  roomLampOn: state.lamp,
+  reducedMotion,
+});
+stageBridge.attachStage(stage);
+window.aimeuStageBridge = stageBridge;
+window.setLivingRoomStageState = (patch) => stageBridge.setState(patch);
+window.registerStageRenderer = (adapter) => stageBridge.registerRenderer(adapter);
 
 let last = 0;
 let lastClockMinute = -1;
@@ -132,9 +177,9 @@ const weatherRenderer = new WeatherRenderer(canvas);
 const handheld = { x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, baseBeta: null, hasSensor: false };
 
 function syncDecorUI() {
-  const showChristmas = state.decor === 'christmas';
-  if (decorChristmas) decorChristmas.hidden = !showChristmas;
+  if (decorChristmas) decorChristmas.hidden = true;
   stage.dataset.decor = state.decor;
+  stage.dataset.holiday = state.decor;
   for (const btn of document.querySelectorAll('[data-decor]')) {
     btn.setAttribute('aria-pressed', String(btn.dataset.decor === state.decor));
   }
@@ -165,11 +210,13 @@ function setWeather(next) {
   for (const x of document.querySelectorAll('[data-weather]')) {
     x.setAttribute('aria-pressed', String(x.dataset.weather === state.weather));
   }
+  stageBridge.setState({ weather: state.weather });
   updateUI();
 }
 
 function setDecor(next) {
-  state.decor = next === 'christmas' ? 'christmas' : 'none';
+  state.decor = CONFIRMED_HOLIDAYS.includes(next) ? next : normalizeHoliday(next);
+  stageBridge.setState({ holiday: state.decor });
   updateUI();
 }
 
@@ -196,9 +243,11 @@ window.setHandheldTilt = (nx, ny, lift = 0) => {
   handheld.tx = Math.max(-1, Math.min(1, Number(nx) || 0));
   handheld.ty = Math.max(-1, Math.min(1, Number(ny) || 0));
   handheld.tz = Math.max(-1, Math.min(1, Number(lift) || 0));
+  stageBridge.setTilt(handheld.tx, handheld.ty, handheld.tz);
 };
 
 window.addEventListener('deviceorientation', (e) => {
+  if (reviewPanorama) return;
   if (e.gamma == null || e.beta == null) return;
   handheld.hasSensor = true;
   if (handheld.baseBeta === null) handheld.baseBeta = e.beta;
@@ -208,6 +257,7 @@ window.addEventListener('deviceorientation', (e) => {
 }, { passive: true });
 
 window.addEventListener('devicemotion', (e) => {
+  if (reviewPanorama) return;
   const acc = e.acceleration;
   if (!acc || acc.z == null) return;
   const pulse = Math.max(-1, Math.min(1, acc.z / 6.5));
@@ -215,6 +265,7 @@ window.addEventListener('devicemotion', (e) => {
 }, { passive: true });
 
 stage.addEventListener('pointermove', (e) => {
+  if (reviewPanorama) return;
   if (handheld.hasSensor || e.pointerType === 'touch') return;
   const r = stage.getBoundingClientRect();
   if (!r.width || !r.height) return;
@@ -320,10 +371,20 @@ if (girl) {
 }
 document.querySelector('#wall-lamp').addEventListener('click', () => {
   state.lamp = !state.lamp;
+  stageBridge.setState({ roomLampOn: state.lamp });
   updateUI();
 });
 
 updateUI();
-requestAnimationFrame(render);
 initDiary();
 window.__s6State = state;
+if (reviewPanorama) {
+  import('./room-v2/room.mjs?v=window1')
+    .then(({ mountRoom }) => mountRoom(stage, { isEn, native: isNative }))
+    .catch(error => {
+      console.warn('R14 panorama unavailable, using the bundled room', error);
+      requestAnimationFrame(render);
+    });
+} else {
+  requestAnimationFrame(render);
+}

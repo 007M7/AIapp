@@ -90,35 +90,32 @@ final class AimeuSessionBridge {
 
     private let api = AccountAPI()
     private let transport = AccountTransport.shared
-    private let keychain = KeychainStore.shared
-
-    private func tokenOrNil() -> String? {
-        keychain.readAccessToken()
-    }
 
     func patchWebSearch(_ enabled: Bool) async {
         AimeuLocalPreferences.webSearchEnabled = enabled
-        guard let token = tokenOrNil() else { return }
         struct PatchBody: Encodable { let web_search: Bool }
-        let _: AccountSettings? = try? await transport.patch("/api/v1/settings",
-                                                              body: PatchBody(web_search: enabled),
-                                                              token: token,
-                                                              as: AccountSettings.self)
+        let _: AccountSettings? = try? await AuthSessionStore.shared.authorizedRequest { token in
+            try await transport.patch("/api/v1/settings",
+                                      body: PatchBody(web_search: enabled),
+                                      token: token,
+                                      as: AccountSettings.self)
+        }
     }
 
     func patchProfile(userName: String?, herName: String?) async {
-        guard let token = tokenOrNil() else { return }
-        _ = try? await api.patchMe(token: token, userName: userName, herName: herName)
+        _ = try? await AuthSessionStore.shared.authorizedRequest { token in
+            try await api.patchMe(token: token, userName: userName, herName: herName)
+        }
         try? await AuthSessionStore.shared.loadMe()
     }
 
     func validateAndSaveBYOK(_ key: String) async -> Bool {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.hasPrefix("sk-"), trimmed.count >= 6 else { return false }
-        if let token = tokenOrNil() {
-            if let res = try? await api.byokCheck(token: token, providerKey: trimmed), res.ok == false {
-                return false
-            }
+        if let res = try? await AuthSessionStore.shared.authorizedRequest({ token in
+            try await api.byokCheck(token: token, providerKey: trimmed)
+        }), res.ok == false {
+            return false
         }
         AimeuBYOKKeychain.shared.saveKey(trimmed, enable: true)
         return true
@@ -128,18 +125,22 @@ final class AimeuSessionBridge {
         AimeuBYOKKeychain.shared.disable()
     }
 
-    func deleteAllHistory() async {
-        guard let token = tokenOrNil() else { return }
-        _ = try? await api.deleteHistory(token: token, all: true)
+    func deleteAllHistory(characterId: String? = nil) async {
+        let cid = characterId ?? AuthSessionStore.shared.activeCharacterId
+        _ = try? await AuthSessionStore.shared.authorizedRequest { token in
+            try await api.deleteHistory(token: token, all: true, characterId: cid)
+        }
     }
 
     func sendResetCode() async {
-        guard let token = tokenOrNil() else { return }
-        try? await api.confirmCode(token: token, purpose: "reset_confirm")
+        try? await AuthSessionStore.shared.authorizedRequest { token in
+            try await api.confirmCode(token: token, purpose: "reset_confirm")
+        }
     }
 
     func resetRelationship(code: String) async {
-        guard let token = tokenOrNil() else { return }
-        _ = try? await api.resetRelationship(token: token, code: code)
+        _ = try? await AuthSessionStore.shared.authorizedRequest { token in
+            try await api.resetRelationship(token: token, code: code)
+        }
     }
 }

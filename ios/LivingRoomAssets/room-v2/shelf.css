@@ -1,0 +1,74 @@
+@import url('./book.css');
+/* R14 Bay.blend. The near camera sees both shelves in the same 5:4 frame. */
+.r14-room :is(.shelf-print,#shelf-detail,.shelf-photo *)[hidden]{display:none!important}
+.r14-room.at-shelf > :is(.figure-status,.dock){visibility:hidden;pointer-events:none}
+.r14-room .shelf-open,
+.r14-room .frame-hit,
+.stage.s6-stage.r14-room .shelf-board .wall-item {
+  position:absolute;display:block;transform:none;pointer-events:auto;touch-action:manipulation;
+  margin:0;border:0;padding:0;min-width:44px;min-height:44px;box-shadow:none;
+  background:transparent;cursor:pointer;border-radius:10px;outline-offset:2px;
+  -webkit-tap-highlight-color:transparent;
+}
+.r14-room :is(.shelf-open,.frame-hit,.wall-item):focus-visible{outline:3px solid #fff7da}
+.r14-room .shelf-open{left:51.2%;top:21%;width:14.4%;height:37%}
+.r14-room .shelf-axis{position:absolute;left:58.25%;top:34.52%;height:11.89%;width:0;pointer-events:none}
+.r14-room .shelf-open.has-unread:after{
+  content:'';position:absolute;left:74%;top:66%;width:7px;height:7px;
+  border:1.5px solid #fff8eb;border-radius:50%;background:#de5f54;box-shadow:0 1px 5px #74442c66
+}
+.r14-room #shelf-detail{
+  position:absolute;inset:0;z-index:8;isolation:isolate;overflow:hidden;container-type:size;
+  background:#e7c8a4;color:#473423
+}
+.r14-room .shelf-board{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:max(100vw,125dvh);height:max(80vw,100dvh);
+  width:max(100cqw,125cqh);height:max(80cqw,100cqh)
+}
+.r14-room .shelf-board > :is(.shelf-day,.shelf-warm){
+  display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none
+}
+.r14-room .shelf-warm{opacity:0;transition:opacity .42s ease}
+.r14-room[data-lamp="on"] .shelf-warm{opacity:1}
+.stage.s6-stage.r14-room .shelf-board .wall-tools{
+  position:absolute;inset:0;display:block;width:100%;height:100%;transform:none;pointer-events:none
+}
+.r14-room .shelf-board .wall-item .photo-art,.r14-room .shelf-board .wall-item:before{display:none}
+.r14-room .shelf-board #wall-lamp{left:37.55%;top:54.8%;width:12.55%;height:18.2%}
+.r14-room .shelf-board #wall-diary{left:51.1%;top:53.1%;width:10.92%;height:18.2%}
+.r14-room .shelf-board .frame-hit{left:50.8%;top:30.1%;width:11.4%;height:11.95%}
+.r14-room .shelf-board :is(.frame-hit,.wall-item):active{background:#fff2cc29;box-shadow:0 0 21px #fff0b353}
+.r14-room .shelf-back,.r14-room .frame-actions button {
+  border:1px solid #fff9;border-radius:30px;background:#fffaf1e6;color:#5c4232;
+  display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+  padding:0 17px;margin:0;cursor:pointer;line-height:1;font:500 15px/1.2 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+  box-shadow:0 3px 14px #4b271624;touch-action:manipulation;
+  -webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px)
+}
+.r14-room .shelf-back{
+  position:absolute;left:max(16px,env(safe-area-inset-left));
+  top:calc(max(env(safe-area-inset-top,0px),var(--studio-safe-top,0px)) + 12px);
+  padding-left:11px;gap:3px
+}
+.r14-room .shelf-back:active,.r14-room .frame-actions button:active{transform:scale(.96)}
+.r14-room .shelf-print{
+  position:absolute;display:block;object-fit:cover;pointer-events:none;
+  box-shadow:0 0 1px #79523f70;border-radius:1.4% / 1.7%;filter:brightness(.97) sepia(.06)
+}
+.r14-room .room-panorama > .shelf-print{left:59.48%;top:32.66%;width:3.4%;height:3.75%}
+.r14-room .shelf-board > .shelf-print{left:52.53%;top:32.3%;width:8.05%;height:8.14%}
+.r14-room .shelf-photo{
+  width:min(94vw,520px,calc((100dvh - 158px) * 1.125));max-width:none;max-height:none;
+  padding:0;border:0;background:transparent;overflow:visible;margin:auto;text-align:center
+}
+.r14-room .shelf-photo::backdrop{background:rgba(50,33,22,.54);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.r14-room .frame-art{position:relative;border-radius:16px;overflow:hidden;box-shadow:0 10px 36px #2910045c;aspect-ratio:9/8}
+.r14-room .frame-art > img:first-child{display:block;width:100%;height:100%}
+.r14-room .frame-art > .shelf-print{left:17.85%;top:20.72%;width:64.3%;height:58.56%}
+.r14-room .reframing .frame-art > .shelf-print{pointer-events:auto;touch-action:none;cursor:grab}
+.r14-room .frame-actions{display:flex;justify-content:center;align-items:center;gap:9px;margin:22px -8px 0;white-space:nowrap}
+.r14-room .frame-actions button{font-size:14px;padding:0 clamp(9px,3vw,18px)}
+.r14-room .frame-actions button:is([data-action=choose],[data-action=apply]){background:#4a7196;color:white;border:1px solid #ffffff40}
+.r14-room .frame-message{color:white;font-size:14px;margin:10px 0 0}
+@media (prefers-reduced-motion:reduce){.r14-room .shelf-warm{transition:none}}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Aimeu · 完整启动与引导预览（S0 → S1 → S2 → S3）</title>
+<title>Aimeu · 完整启动与引导预览（S0 → S6）</title>
 <style>
 @font-face {
   font-family: 'ZCOOL QingKe HuangYou';
@@ -2308,6 +2308,110 @@ body.embed-device .screen {
 .phone[data-form="tabletLandscape"] .s3-fallback {
   background-image: url("assets/s3-coastal-living-bg-wide.png");
 }
+.choice-ico.is-meu {
+  background: linear-gradient(155deg, #eef6ff 0%, #dbeafe 100%);
+  border-color: rgba(59, 137, 245, 0.22);
+}
+.choice-ico.is-meu img {
+  object-fit: contain;
+  object-position: center;
+  padding: 5px;
+}
+.receipt-card {
+  width: 100%;
+  margin-top: calc(14px * var(--s));
+  padding: calc(12px * var(--t)) calc(14px * var(--t));
+  border-radius: calc(18px * var(--t));
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: calc(8px * var(--t));
+  text-align: left;
+  box-shadow: 0 8px 20px -8px rgba(15, 35, 68, 0.08);
+}
+.receipt-row {
+  display: flex;
+  align-items: center;
+  gap: calc(10px * var(--t));
+}
+.receipt-dot {
+  flex: none;
+  width: calc(18px * var(--t));
+  height: calc(18px * var(--t));
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: calc(11px * var(--t));
+  font-weight: 700;
+  color: #fff;
+  background: #34b97c;
+}
+.receipt-dot.is-pending {
+  background: transparent;
+  border: 1.5px dashed #8fa3bd;
+  color: #8fa3bd;
+}
+.receipt-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.receipt-meta strong {
+  font-size: calc(12.5px * var(--t));
+  color: var(--ink-primary);
+  line-height: 1.25;
+}
+.receipt-meta span {
+  font-size: calc(11.5px * var(--t));
+  color: var(--ink-muted);
+  line-height: 1.3;
+}
+.wifi-quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.wifi-quick-label {
+  font-size: calc(11.5px * var(--t));
+  color: var(--ink-muted);
+}
+.wifi-chip {
+  border: 1px solid rgba(49, 127, 231, 0.22);
+  background: rgba(238, 245, 255, 0.85);
+  color: #1f54a3;
+  font-family: inherit;
+  font-size: calc(11.5px * var(--t));
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.wifi-chip:hover { background: #e1eeff; }
+.s3-back-btn {
+  position: absolute;
+  top: max(calc(46px * var(--s)), calc(var(--studio-safe-top, 0px) + 12px));
+  left: calc(18px * var(--s));
+  z-index: 5;
+  height: calc(34px * var(--t));
+  padding: 0 calc(14px * var(--t));
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.90);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  box-shadow: 0 4px 14px rgba(18, 52, 105, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  color: #18478d;
+  font-family: inherit;
+  font-size: calc(12.5px * var(--t));
+  font-weight: 600;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.s3-back-btn:active { transform: scale(0.96); }
 body.embed-device .phone[data-form="foldableSquare"] .screen-s6,
 body.embed-device .phone[data-form="tabletPortrait"] .screen-s6,
 body.embed-device .phone[data-form="tabletLandscape"] .screen-s6 {
@@ -2364,8 +2468,8 @@ body.embed-device .phone[data-form="tabletLandscape"] .s6-frame {
     <button type="button" id="nav-s1">S1 登录</button>
     <button type="button" id="nav-s2">认识 meu</button>
     <button type="button" id="nav-profile">基础信息</button>
-    <button type="button" id="nav-s3">小鲸</button>
     <button type="button" id="nav-s4">S4 分流</button>
+    <button type="button" id="nav-s3">S3 小鲸</button>
     <button type="button" id="nav-s5">S5 配对</button>
     <button type="button" id="nav-s6">S6 客厅</button>
   </div>
@@ -2549,6 +2653,7 @@ body.embed-device .phone[data-form="tabletLandscape"] .s6-frame {
   <section class="screen screen-s3" id="screen-s3" role="button" tabindex="0" aria-label="认识小鲸：轻点屏幕继续" aria-live="polite">
     <canvas class="s3-canvas" id="s3-canvas"></canvas>
     <div class="s3-fallback" id="s3-fallback" hidden></div>
+    <button type="button" class="s3-back-btn" id="btn-s3-back">‹ 返回</button>
     <button type="button" class="s3-replay-btn" id="btn-s3-replay">重播出场</button>
 
     <div class="s3-act1-copy" id="s3-act1-copy">
@@ -2582,15 +2687,15 @@ body.embed-device .phone[data-form="tabletLandscape"] .s6-frame {
           <span class="choice-ico" aria-hidden="true"><img src="assets/xiaojing-s5-fists-hd.png" alt=""></span>
           <span class="choice-text">
             <span class="choice-title" id="s4-opt1-title">我有小鲸手办</span>
-            <span class="choice-sub" id="s4-opt1-sub">配对连接</span>
+            <span class="choice-sub" id="s4-opt1-sub">认识小鲸并配对连接</span>
           </span>
           <span class="choice-arrow" aria-hidden="true">›</span>
         </button>
         <button type="button" class="choice-card" id="btn-s4-no-figure">
-          <span class="choice-ico" aria-hidden="true"><img src="assets/xiaojing-s4-welcome-hd.png" alt=""></span>
+          <span class="choice-ico is-meu" aria-hidden="true"><img src="meu/room/000.webp" alt="meu"></span>
           <span class="choice-text">
             <span class="choice-title" id="s4-opt2-title">暂时没有手办</span>
-            <span class="choice-sub" id="s4-opt2-sub">进入客厅</span>
+            <span class="choice-sub" id="s4-opt2-sub">先和 meu 聊天</span>
           </span>
           <span class="choice-arrow" aria-hidden="true">›</span>
         </button>
@@ -2634,29 +2739,21 @@ body.embed-device .phone[data-form="tabletLandscape"] .s6-frame {
       </div>
     </div>
 
-    <!-- S5-2：自动扫描附近 Wi-Fi 选择连接（不再二次按手办） -->
+    <!-- S5-2：手动填写 2.4GHz Wi-Fi（对齐固件与 Swift 真实逻辑） -->
     <div class="s5-pane s5-pane-2">
-      <h2 class="s5-head" id="s5-2-title">选择附近的网络</h2>
-      <p class="s5-sub" id="s5-2-sub">选好网络后输入密码连接</p>
-      <div class="wifi-scan-head">
-        <span id="wifi-scan-label">附近网络</span>
-        <button type="button" class="wifi-rescan" id="btn-wifi-rescan">重新扫描</button>
-      </div>
-      <div class="wifi-list" id="wifi-list" role="listbox" aria-label="附近网络">
-        <button type="button" class="wifi-row selected" data-ssid="Home-WiFi" role="option" aria-selected="true">
-          <span class="wifi-name">Home-WiFi</span>
-          <svg class="wifi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0M12 19.5h.01"/></svg>
-        </button>
-        <button type="button" class="wifi-row" data-ssid="Study-Net" role="option" aria-selected="false">
-          <span class="wifi-name">Study-Net</span>
-          <svg class="wifi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0M12 19.5h.01"/></svg>
-        </button>
-        <button type="button" class="wifi-row" data-ssid="iPhone" role="option" aria-selected="false">
-          <span class="wifi-name">iPhone 热点</span>
-          <svg class="wifi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0M12 19.5h.01"/></svg>
-        </button>
-      </div>
+      <h2 class="s5-head" id="s5-2-title">填写家中 Wi-Fi</h2>
+      <p class="s5-sub" id="s5-2-sub">固件暂不支持扫描 Wi-Fi 列表，请手动输入 2.4GHz 网络名称</p>
       <div class="s1-form">
+        <label class="field">
+          <span class="field-label" id="lbl-wifi-ssid">Wi-Fi 名称（SSID）</span>
+          <div class="input-wrap"><input type="text" id="inp-wifi-ssid" value="Home-WiFi" placeholder="输入 2.4GHz 网络名称" autocomplete="off"></div>
+        </label>
+        <div class="wifi-quick-row" id="wifi-list" role="group" aria-label="示例快捷填入">
+          <span class="wifi-quick-label" id="wifi-scan-label">示例快捷填入：</span>
+          <button type="button" class="wifi-chip" data-ssid="Home-WiFi">Home-WiFi</button>
+          <button type="button" class="wifi-chip" data-ssid="Study-Net">Study-Net</button>
+          <button type="button" class="wifi-chip" data-ssid="iPhone">iPhone 热点</button>
+        </div>
         <label class="field" id="wifi-pass-field">
           <span class="field-label" id="lbl-wifi-pass">密码</span>
           <div class="input-wrap"><input type="password" id="inp-wifi-pass" value="••••••••" placeholder="输入网络密码"></div>
@@ -2669,15 +2766,21 @@ body.embed-device .phone[data-form="tabletLandscape"] .s6-frame {
       </div>
     </div>
 
-    <!-- S5-3：完成 -->
+    <!-- S5-3：完成（四项真实状态回执） -->
     <div class="s5-pane s5-pane-3">
       <div class="ready-hero">
         <div class="ready-badge">
           <img src="assets/dock-avatar-2.png" alt="">
           <span class="ready-ok" aria-hidden="true">✓</span>
         </div>
-        <h2 class="s5-head" id="s5-3-title">小鲸连好啦</h2>
-        <p class="s5-sub" id="s5-3-sub">按住小鲸头部就能和她对话</p>
+        <h2 class="s5-head" id="s5-3-title">小鲸已联网</h2>
+        <p class="s5-sub" id="s5-3-sub">以下状态在真机上由设备回执确认；按住小鲸头部说话、松开听回答</p>
+        <div class="receipt-card" aria-label="连接状态回执">
+          <div class="receipt-row"><span class="receipt-dot" aria-hidden="true">✓</span><div class="receipt-meta"><strong id="rc-ble-title">蓝牙连接</strong><span id="rc-ble-detail">已发现（预览演示）</span></div></div>
+          <div class="receipt-row"><span class="receipt-dot" aria-hidden="true">✓</span><div class="receipt-meta"><strong id="rc-wifi-title">设备联网</strong><span id="rc-wifi-detail">Home-WiFi · 已联网（预览演示）</span></div></div>
+          <div class="receipt-row"><span class="receipt-dot" aria-hidden="true">✓</span><div class="receipt-meta"><strong id="rc-voice-title">语音服务</strong><span id="rc-voice-detail">已就绪（预览演示）</span></div></div>
+          <div class="receipt-row"><span class="receipt-dot is-pending" aria-hidden="true">·</span><div class="receipt-meta"><strong id="rc-bind-title">账号绑定</strong><span id="rc-bind-detail">待服务端 bind 接口就绪</span></div></div>
+        </div>
       </div>
       <div class="s5-actions">
         <button type="button" class="btn-glass-ios" id="btn-s5-enter">进入客厅</button>
@@ -2699,7 +2802,7 @@ const COPY = {
     navS1: 'S1 登录',
     navS2: '认识 meu',
     navProfile: '基础信息',
-    navS3: '小鲸',
+    navS3: 'S3 小鲸',
     navS4: 'S4 分流',
     navS5: 'S5 配对',
     navS6: 'S6 客厅',
@@ -2750,13 +2853,14 @@ const COPY = {
     s3ArtName: '小鲸',
     s3NameTag: '小鲸',
     s3Greet: '终于见面啦！我是小鲸——以后想说的话，我都在这里认真听。',
+    s3Back: '‹ 返回',
     s3Replay: '重播出场',
     s3Next: '继续',
     s4Back: '‹ 返回',
     s4Opt1Title: '我有小鲸手办',
-    s4Opt1Sub: '配对连接',
+    s4Opt1Sub: '认识小鲸并配对连接',
     s4Opt2Title: '暂时没有手办',
-    s4Opt2Sub: '进入客厅',
+    s4Opt2Sub: '先和 meu 聊天',
     s5Back: '‹ 上一步',
     s5_1Title: '按一下小鲸的头部',
     s5_1Sub: '听到提示音后点下一步',
@@ -2766,18 +2870,27 @@ const COPY = {
     bleFoundPill: '已发现',
     s5_1Next: '下一步',
     s5Skip: '进入客厅',
-    s5_2Title: '选择附近的网络',
-    s5_2Sub: '选好网络后输入密码连接',
-    wifiScanLabel: '附近网络',
+    s5_2Title: '填写家中 Wi-Fi',
+    s5_2Sub: '固件暂不支持扫描 Wi-Fi 列表，请手动输入 2.4GHz 网络名称',
+    lblWifiSsid: 'Wi-Fi 名称（SSID）',
+    phWifiSsid: '输入 2.4GHz 网络名称',
+    wifiScanLabel: '示例快捷填入：',
     wifiRescan: '重新扫描',
     wifiScanning: '扫描中…',
     lblWifiPass: '密码',
     phWifiPass: '输入网络密码',
-    errSsid: '请先选择一个网络',
+    errSsid: '请输入 Wi-Fi 名称（SSID）',
     s5Pair: '连接',
     s5Pairing: '连接中…',
-    s5_3Title: '小鲸连好啦',
-    s5_3Sub: '按住小鲸头部就能和她对话',
+    s5_3Title: '小鲸已联网',
+    s5_3Sub: '以下状态在真机上由设备回执确认；按住小鲸头部说话、松开听回答',
+    rcBleTitle: '蓝牙连接',
+    rcBleDetail: '已发现（预览演示）',
+    rcWifiTitle: '设备联网',
+    rcVoiceTitle: '语音服务',
+    rcVoiceDetail: '已就绪（预览演示）',
+    rcBindTitle: '账号绑定',
+    rcBindDetail: '待服务端 bind 接口就绪',
     s5Enter: '进入客厅'
   },
   en: {
@@ -2836,13 +2949,14 @@ const COPY = {
     s3ArtName: 'Xiaojing',
     s3NameTag: 'Xiaojing',
     s3Greet: "So glad we finally meet! I'm Xiaojing—whenever you have something on your mind, I'm here to listen.",
+    s3Back: '‹ Back',
     s3Replay: 'Replay',
     s3Next: 'Continue',
     s4Back: '‹ Back',
     s4Opt1Title: 'I have a Xiaojing figure',
-    s4Opt1Sub: 'Connect',
+    s4Opt1Sub: 'Meet Xiaojing & pair',
     s4Opt2Title: 'No figure yet',
-    s4Opt2Sub: 'Enter Living Room',
+    s4Opt2Sub: 'Chat with meu first',
     s5Back: '‹ Back',
     s5_1Title: "Press Xiaojing's head",
     s5_1Sub: 'Tap Next after the chime',
@@ -2852,18 +2966,27 @@ const COPY = {
     bleFoundPill: 'Found',
     s5_1Next: 'Next',
     s5Skip: 'Enter Living Room',
-    s5_2Title: 'Choose a network',
-    s5_2Sub: 'Select Wi-Fi and enter password to connect',
-    wifiScanLabel: 'Nearby Networks',
+    s5_2Title: 'Enter your Wi-Fi',
+    s5_2Sub: 'The firmware cannot scan Wi-Fi yet — type your 2.4GHz SSID',
+    lblWifiSsid: 'Wi-Fi name (SSID)',
+    phWifiSsid: 'Enter 2.4GHz network name',
+    wifiScanLabel: 'Quick fill (demo):',
     wifiRescan: 'Rescan',
     wifiScanning: 'Scanning…',
     lblWifiPass: 'Password',
     phWifiPass: 'Enter password',
-    errSsid: 'Please choose a network first',
+    errSsid: 'Please enter the Wi-Fi SSID',
     s5Pair: 'Connect',
     s5Pairing: 'Connecting…',
-    s5_3Title: 'All connected',
-    s5_3Sub: "Hold Xiaojing's head to talk with her",
+    s5_3Title: 'Xiaojing is online',
+    s5_3Sub: 'On iPhone these come from real device receipts; hold her head to talk',
+    rcBleTitle: 'Bluetooth',
+    rcBleDetail: 'Discovered (preview)',
+    rcWifiTitle: 'Wi-Fi',
+    rcVoiceTitle: 'Voice service',
+    rcVoiceDetail: 'Ready (preview)',
+    rcBindTitle: 'Account binding',
+    rcBindDetail: 'Server bind API pending',
     s5Enter: 'Enter Living Room'
   }
 };
@@ -2873,6 +2996,7 @@ const screenS2 = document.getElementById('screen-s2');
 const screenS3 = document.getElementById('screen-s3');
 const s3Canvas = document.getElementById('s3-canvas');
 const s3Fallback = document.getElementById('s3-fallback');
+const btnS3Back = document.getElementById('btn-s3-back');
 const btnS3Replay = document.getElementById('btn-s3-replay');
 const btnS3Next = document.getElementById('btn-s3-next');
 const btnS4Back = document.getElementById('btn-s4-back');
@@ -2891,8 +3015,9 @@ const btnS5_1Next = document.getElementById('btn-s5-1-next');
 const btnS5Skip = document.getElementById('btn-s5-skip');
 const wifiList = document.getElementById('wifi-list');
 const wifiScanLabel = document.getElementById('wifi-scan-label');
-const btnWifiRescan = document.getElementById('btn-wifi-rescan');
+const inpWifiSsid = document.getElementById('inp-wifi-ssid');
 const inpWifiPass = document.getElementById('inp-wifi-pass');
+const rcWifiDetail = document.getElementById('rc-wifi-detail');
 const s5_2Tip = document.getElementById('s5-2-tip');
 const btnS5Pair = document.getElementById('btn-s5-pair');
 const btnS5Enter = document.getElementById('btn-s5-enter');
@@ -3175,7 +3300,8 @@ function setS5Step(n) {
   if (n === 1) {
     startBleScan();
   } else if (n === 2) {
-    scanWifiList();
+    clearTimeout(s5WifiTimer);
+    wifiScanLabel.textContent = COPY[curLang].wifiScanLabel;
   }
 }
 
@@ -3211,7 +3337,10 @@ function scanWifiList() {
 function loadS6Frame() {
   const email = (inpAccount?.value || '').trim();
   const birthStr = `${birthDate.year}-${String(birthDate.month).padStart(2, '0')}-${String(birthDate.day).padStart(2, '0')}`;
-  const nextUrl = `index.html?embed=1&v=20261207o&safeTop=${studioSafeTop}&connected=${figureConnected ? 1 : 0}&name=${encodeURIComponent(userName || '')}&birth=${encodeURIComponent(birthStr)}&age=${encodeURIComponent(selectedAge || 'adult')}&email=${encodeURIComponent(email)}&lang=${curLang}`;
+  // meu-first: no figure selected -> meu cel living room; after pairing -> Xiaojing theme + dual switcher.
+  const s6Character = figureConnected ? 'xiaojing' : 'meu';
+  const packParam = figureConnected ? '&pack=whale' : '';
+  const nextUrl = `residence.html?embed=1&v=20261220d${packParam}&character=${s6Character}&account=local&safeTop=${studioSafeTop}&name=${encodeURIComponent(userName || '')}&birth=${encodeURIComponent(birthStr)}&lang=${curLang}`;
   if (s6Frame.getAttribute('src') !== nextUrl) {
     s6Frame.setAttribute('src', nextUrl);
   }
@@ -3419,7 +3548,7 @@ function submitProfile() {
   pfTip.textContent = '';
   pfTip.classList.remove('err');
   applyPersonalizedCopy();
-  goStep('s3');
+  goStep('s4');
 }
 
 function setLang(l) {
@@ -3444,16 +3573,19 @@ function setLang(l) {
     wikiKicker: 'wiki-kicker', wikiTitle: 'wiki-title',
     wP2: 'w-p2', wCore: 'w-core', wikiCta: 'btn-wiki-next',
     s3ArtLead: 's3-art-lead', s3ArtName: 's3-art-name', s3NameTag: 's3-name-tag',
-    s3Replay: 'btn-s3-replay', s3Next: 'btn-s3-next',
+    s3Back: 'btn-s3-back', s3Replay: 'btn-s3-replay', s3Next: 'btn-s3-next',
     s4Back: 'btn-s4-back',
     s4Opt1Title: 's4-opt1-title', s4Opt1Sub: 's4-opt1-sub',
     s4Opt2Title: 's4-opt2-title', s4Opt2Sub: 's4-opt2-sub',
     s5Back: 'btn-s5-back',
     s5_1Title: 's5-1-title', s5_1Sub: 's5-1-sub', s5_1Next: 'btn-s5-1-next', s5Skip: 'btn-s5-skip',
-    s5_2Title: 's5-2-title', s5_2Sub: 's5-2-sub', wifiScanLabel: 'wifi-scan-label', wifiRescan: 'btn-wifi-rescan',
+    s5_2Title: 's5-2-title', s5_2Sub: 's5-2-sub', lblWifiSsid: 'lbl-wifi-ssid', wifiScanLabel: 'wifi-scan-label',
     lblWifiPass: 'lbl-wifi-pass',
     s5Pair: 'btn-s5-pair',
     s5_3Title: 's5-3-title', s5_3Sub: 's5-3-sub',
+    rcBleTitle: 'rc-ble-title', rcBleDetail: 'rc-ble-detail',
+    rcWifiTitle: 'rc-wifi-title', rcVoiceTitle: 'rc-voice-title', rcVoiceDetail: 'rc-voice-detail',
+    rcBindTitle: 'rc-bind-title', rcBindDetail: 'rc-bind-detail',
     s5Enter: 'btn-s5-enter'
   };
   for (const [k, id] of Object.entries(textMap)) {
@@ -3474,7 +3606,9 @@ function setLang(l) {
     s5BleName.textContent = c.bleScanning;
     s5BlePill.textContent = c.bleScanningPill;
   }
+  if (inpWifiSsid) inpWifiSsid.placeholder = c.phWifiSsid;
   inpWifiPass.placeholder = c.phWifiPass;
+  if (rcWifiDetail) rcWifiDetail.textContent = curLang === 'zh' ? `${selectedSsid || 'Home-WiFi'} · 已联网（预览演示）` : `${selectedSsid || 'Home-WiFi'} · Online (preview)`;
   s1Tip.textContent = '';
   pfTip.textContent = '';
   s5_2Tip.textContent = '';
@@ -3609,18 +3743,22 @@ screenS3.addEventListener('keydown', (e) => {
     s3Stage.skipToReveal();
   }
 });
+btnS3Back.addEventListener('click', (e) => {
+  e.stopPropagation();
+  goStep('s4');
+});
 btnS3Replay.addEventListener('click', (e) => {
   e.stopPropagation();
   playS3();
 });
 btnS3Next.addEventListener('click', (e) => {
   e.stopPropagation();
-  goStep('s4');
+  goStep('s5');
 });
-btnS4Back.addEventListener('click', () => goStep('s3'));
+btnS4Back.addEventListener('click', () => goStep('profile'));
 btnS4HasFigure.addEventListener('click', () => {
   figureConnected = false;
-  goStep('s5');
+  goStep('s3');
 });
 btnS4NoFigure.addEventListener('click', () => {
   figureConnected = false;
@@ -3628,7 +3766,7 @@ btnS4NoFigure.addEventListener('click', () => {
 });
 btnS5Back.addEventListener('click', () => {
   if (s5SubStep > 1) setS5Step(s5SubStep - 1);
-  else goStep('s4');
+  else goStep('s3');
 });
 s5BleCard.addEventListener('click', startBleScan);
 btnS5_1Next.addEventListener('click', () => {
@@ -3639,19 +3777,21 @@ btnS5Skip.addEventListener('click', () => {
   goStep('s6');
 });
 wifiList.addEventListener('click', (e) => {
-  const row = e.target.closest('.wifi-row');
+  const row = e.target.closest('.wifi-chip');
   if (!row) return;
   selectedSsid = row.dataset.ssid || '';
-  for (const r of wifiList.querySelectorAll('.wifi-row')) {
-    const on = r === row;
-    r.classList.toggle('selected', on);
-    r.setAttribute('aria-selected', String(on));
-  }
+  if (inpWifiSsid) inpWifiSsid.value = selectedSsid;
   s5_2Tip.textContent = '';
 });
-btnWifiRescan.addEventListener('click', scanWifiList);
+if (inpWifiSsid) {
+  inpWifiSsid.addEventListener('input', () => {
+    selectedSsid = inpWifiSsid.value.trim();
+    s5_2Tip.textContent = '';
+  });
+}
 btnS5Pair.addEventListener('click', () => {
   const c = COPY[curLang];
+  selectedSsid = (inpWifiSsid?.value || selectedSsid || '').trim();
   if (!selectedSsid) {
     s5_2Tip.textContent = c.errSsid;
     s5_2Tip.classList.add('err');
@@ -3666,6 +3806,7 @@ btnS5Pair.addEventListener('click', () => {
   s5PairTimer = setTimeout(() => {
     btnS5Pair.disabled = false;
     btnS5Pair.textContent = COPY[curLang].s5Pair;
+    if (rcWifiDetail) rcWifiDetail.textContent = curLang === 'zh' ? `${selectedSsid} · 已联网（预览演示）` : `${selectedSsid} · Online (preview)`;
     setS5Step(3);
   }, reduced ? 60 : 520);
 });

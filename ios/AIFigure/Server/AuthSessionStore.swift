@@ -103,6 +103,8 @@ final class AuthSessionStore: ObservableObject {
     @Published private(set) var usage: AccountUsage?
     @Published private(set) var consents: [String: ConsentItem] = [:]
     @Published private(set) var devices: [DeviceDTO] = []
+    @Published private(set) var activeCharacterId: String
+    @Published private(set) var hasXiaojingHistory = false
     @Published private(set) var busy = false
     @Published var lastError: String?
 
@@ -112,17 +114,74 @@ final class AuthSessionStore: ObservableObject {
     private var accessToken: String?
     private var refreshToken: String?
 
+    /// Persisted active character (Aimeu v2 meu-first), scoped by account_id to prevent cross-account bleed.
+    private static let legacyActiveCharacterKey = "aimeu.activeCharacterId"
+    private static func activeCharacterKey(for accountId: String) -> String {
+        "aimeu.activeCharacterId.\(accountId)"
+    }
+
     init(api: AccountAPI = AccountAPI()) {
         self.api = api
         accessToken = keychain.readAccessToken()
         refreshToken = keychain.readRefreshToken()
+        let saved = UserDefaults.standard.string(forKey: Self.legacyActiveCharacterKey)
+        // Before devices/account are fetched we only trust a known saved id; default is always meu.
+        activeCharacterId = (saved.map { AimeuCharacterRegistry.isKnown($0) } ?? false) ? saved! : AimeuCharacterID.meu
     }
 
     // MARK: - 派生状态
 
+    var resolvedAccountId: String {
+        let id = (me?.accountId ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return id.isEmpty ? "local" : id
+    }
+
     var hasDevice: Bool { !devices.isEmpty }
-    var herName: String { me?.herName ?? "小鲸" }
+    var hasBoundXiaojingDevice: Bool {
+        devices.contains { AimeuCharacterRegistry.resolvedCharacterId(for: $0) == AimeuCharacterID.xiaojing }
+    }
+    var unlockedCharacters: [String] {
+        AimeuCharacterRegistry.unlockedCharacters(devices: devices, hasLegacyXiaojingHistory: hasXiaojingHistory)
+    }
+    var isActiveCharacterReadOnly: Bool {
+        activeCharacterId == AimeuCharacterID.xiaojing && !hasBoundXiaojingDevice
+    }
+    var canSendToActiveCharacter: Bool { !isActiveCharacterReadOnly }
+
+    /// Active character's display name. Legacy accounts stored `her_name = "小鲸"` (or a custom
+    /// name); never leak that onto meu. A custom name still wins for the active character.
+    var herName: String {
+        let fallback = AimeuCharacterRegistry.displayName(activeCharacterId)
+        guard let raw = me?.herName?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+            return fallback
+        }
+        if activeCharacterId == AimeuCharacterID.meu && raw == "小鲸" { return fallback }
+        if activeCharacterId == AimeuCharacterID.xiaojing && raw == "meu" { return fallback }
+        return raw
+    }
     var userName: String { me?.userName ?? "" }
+
+    /// Switch the active character. Only characters unlocked by a bound figure (or meu / read-only history) are allowed.
+    @discardableResult
+    func setActiveCharacter(_ characterId: String) -> Bool {
+        guard unlockedCharacters.contains(characterId) else { return false }
+        activeCharacterId = characterId
+        UserDefaults.standard.set(characterId, forKey: Self.activeCharacterKey(for: resolvedAccountId))
+        return true
+    }
+
+    private func resolveActiveCharacterAfterDevices() {
+        let accountKey = Self.activeCharacterKey(for: resolvedAccountId)
+        let saved = UserDefaults.standard.string(forKey: accountKey)
+            ?? UserDefaults.standard.string(forKey: Self.legacyActiveCharacterKey)
+        let resolved = AimeuCharacterRegistry.resolveInitialCharacter(
+            savedCharacterId: saved,
+            devices: devices,
+            hasLegacyXiaojingHistory: hasXiaojingHistory
+        )
+        activeCharacterId = resolved
+        UserDefaults.standard.set(resolved, forKey: accountKey)
+    }
 
     /// 三项必选同意是否齐全（契约 §3.3：terms / privacy / sensitive）。
     var needsConsent: Bool {
@@ -150,6 +209,8 @@ final class AuthSessionStore: ObservableObject {
         usage = nil
         consents = [:]
         devices = []
+        hasXiaojingHistory = false
+        activeCharacterId = AimeuCharacterID.meu
         phase = .signedOut
     }
 
@@ -169,6 +230,7 @@ final class AuthSessionStore: ObservableObject {
 
     func loadDevices() async {
         devices = (try? await authorized { try await api.devices(token: $0) }) ?? []
+        resolveActiveCharacterAfterDevices()
     }
 
     // MARK: - 登录
@@ -255,18 +317,46 @@ final class AuthSessionStore: ObservableObject {
     }
 
     func loadHistory(cursor: String?, limit: Int = 50) async throws -> HistoryPage {
-        try await authorized { try await api.history(token: $0, cursor: cursor, limit: limit) }
+        let active = activeCharacterId
+        let page: HistoryPage
+        do {
+            page = try await authorized { try await api.history(token: $0, cursor: cursor, limit: limit, characterId: active) }
+        } catch AccountAPIError.http(status: 400, code: _) {
+            // Transitional: deployments that predate per-character history reject the extra query.
+            // Recorded as a server gap; the response is still filtered client-side by character_id
+            // below so two characters' memories can never be mixed in the UI.
+            page = try await authorized { try await api.history(token: $0, cursor: cursor, limit: limit) }
+        }
+        let turns = (page.turns ?? []).filter { turn in
+            if let cid = turn.characterId { return cid == active }
+            // Legacy turns predate character_id and belong to Xiaojing only — never to meu.
+            return active == AimeuCharacterID.xiaojing
+        }
+        if active == AimeuCharacterID.xiaojing && !turns.isEmpty && !hasXiaojingHistory {
+            hasXiaojingHistory = true
+        }
+        return HistoryPage(turns: turns, nextCursor: page.nextCursor)
     }
 
+    /// Conversation turn. `characterId` is REQUIRED — callers must pass `activeCharacterId`
+    /// (or an explicit character) so no request can silently fall back to a default character.
     func talk(text: String, idem: String = UUID().uuidString,
-              characterId: String = AccountAPI.defaultCharacterId,
+              characterId: String,
               providerKey: String? = nil) async throws -> TalkReply {
+        if characterId == AimeuCharacterID.xiaojing && !hasBoundXiaojingDevice {
+            throw AccountAPIError.http(status: 403, code: "figure_unbound")
+        }
         let reply = try await authorized { token in
             try await api.talk(token: token, text: text, idem: idem,
                                characterId: characterId, providerKey: providerKey)
         }
         if let latest = reply.usage { usage = latest }   // talk 响应自带最新 usage
         return reply
+    }
+
+    /// Shared authorized entry point with single-flight 401 token refresh for session bridges.
+    func authorizedRequest<T>(_ body: (String) async throws -> T) async throws -> T {
+        try await authorized(body)
     }
 
     // MARK: - 内部

@@ -1,0 +1,189 @@
+/* The quiet desk and the moving sheet share a 941 × 1672 artboard.
+   The book covers x=18…889, y=404…1201. Only the desk extends at the edges. */
+.r14-room .diary-panel{
+  --air-top:max(env(safe-area-inset-top,0px),var(--studio-safe-top,0px),12px);
+  --air-bottom:max(16px,env(safe-area-inset-bottom,0px));
+  --ink:#374962;--seal:#517392;
+  --hand:"Kaiti SC",STKaiti,KaiTi,"楷体",serif;
+  --w:min(100vw,calc((100dvh - var(--air-top) - var(--air-bottom) - 80px)*1.04),960px);
+  --offset:max(0px,calc(var(--air-top) + 61px - (50dvh - var(--w)*.4603)));
+  padding:var(--air-top) 12px var(--air-bottom);
+  isolation:isolate;overflow:hidden;
+  background:#e8aa78 url('./book/desk.png') right top / 160% 510% no-repeat;
+  font-family:var(--hand);
+}
+.r14-room .diary-panel button{touch-action:manipulation;cursor:pointer}
+.r14-room .diary-panel button:focus-visible{outline:2px solid #4374a1;outline-offset:1px}
+.r14-room .diary-panel button:active{opacity:.8}
+.r14-room .diary-panel .diary-card{
+  position:relative;isolation:isolate;box-sizing:border-box;max-width:423px;
+  max-height:calc(100dvh - var(--air-top) - var(--air-bottom) - 24px);
+  padding:18px clamp(12px,4.8vw,24px) 25px;border-radius:7px 16px 16px 7px;
+  color:var(--ink);border:1px solid #c39b62;
+  background:linear-gradient(90deg,#67350845,transparent 3%,#fff9e76b 94%,#ad672315),
+             #ffedcd url('./book/desk.png') 73% 44%/334% 335%;
+  box-shadow:1px 1px #d7ac74,3px 2px #ffdea8,4px 3px #ae7e42,5px 4px #ffe8bd,
+    0 0 0 6px #37496a,0 2px 0 8px #272f46,0 18px 23px 6px #55280a63;
+  overflow:auto;scrollbar-width:none;font-family:var(--hand)
+}
+.r14-room .diary-card::-webkit-scrollbar,.r14-room .diary-scroll::-webkit-scrollbar{display:none}
+.r14-room .diary-panel .diary-card::before{
+  content:'';display:block;position:absolute;inset:9px;z-index:-1;
+  pointer-events:none;width:auto;height:auto;border-radius:9px;
+  background:none;border:1px solid #c18539a6;opacity:1
+}
+.r14-room .diary-panel .diary-card::after,.r14-room .diary-title strong::after{display:none}
+.r14-room .diary-title{align-items:center;min-height:44px;padding:0 3px 4px 5px;border-color:#b38b5059}
+.r14-room .diary-title strong{font:600 19px var(--hand);color:#3d4d65}
+.r14-room .diary-title button,.r14-room .diary-panel .diary-back{
+  min-width:44px;min-height:44px;color:#614930;margin:0;padding:0;
+  border:0;background:none
+}
+.r14-room .diary-title button{margin-right:-7px}
+.r14-room .calendar-bar{margin:2px 0 9px}
+.r14-room .calendar-bar button{min-width:44px;min-height:44px;font-size:27px;color:#664b30}
+.r14-room .calendar-bar strong{color:var(--ink)}
+.r14-room .calendar-grid{gap:1px 0}
+.r14-room .calendar-weekday{color:#875d39;margin:2px 0 7px;font-size:14px}
+.r14-room .calendar-grid .calendar-day{min-height:44px;font:17px Georgia,serif;color:#3f4857;position:relative}
+.r14-room .calendar-day.has-daily:not(.has-entry)::after{
+  content:'';position:absolute;bottom:4px;left:50%;width:5px;height:5px;
+  border-radius:50%;background:var(--seal);transform:translateX(-50%)
+}
+.r14-room .calendar-day.has-daily.is-holiday{color:#ac4022}
+.r14-room .calendar-day.has-daily.is-holiday:not(.has-entry)::after{background:#b76148}
+.r14-room .calendar-day.has-daily.new-daily:not(.has-entry)::after{background:#bd4e39}
+.r14-room .calendar-day.today{box-shadow:inset 0 0 0 1px #9d4a36;border-radius:50%;color:#872918}
+.r14-room .diary-panel .diary-scroll{
+  color:var(--ink);font-size:18px;line-height:32px;scrollbar-width:none;overflow-wrap:anywhere;
+  background:repeating-linear-gradient(transparent 0 31px,#b0814938 31px 32px) local
+}
+.r14-room .diary-content:has(.diary-body[aria-busy=true])>*:not(.diary-back){visibility:hidden}
+.r14-room .daily-letter{min-height:0;display:flex;flex:1;flex-direction:column;overflow:hidden;padding:0 5px 6px}
+.r14-room .daily-letter .diary-date{display:flex;align-items:center;justify-content:space-between;margin:0 0 9px;color:#685d4b;font-size:13px}
+.r14-room .daily-return{display:flex;align-items:center;gap:6px;min-height:44px;background:none;border:0;margin:0;padding:0;font:15px var(--hand);color:var(--ink)}
+.r14-room .daily-return img{width:28px;height:30px;object-fit:cover;border:2px solid #fff;transform:rotate(-4deg)}
+.r14-room .daily-leaf{flex:1;min-height:0;display:flex;flex-direction:column}
+.r14-room .daily-leaf [hidden]{display:none!important}
+
+/* Single-page close-ups keep a usable calendar, long entries and the editor.
+   The illustrated spread uses the full width, even on narrow phones. */
+.r14-room .diary-panel:has(.daily-front:not([hidden])){
+  padding:0;align-items:center;justify-content:center;
+  background-position:right top;background-size:172% 650%;
+}
+.r14-room .diary-panel:has(.daily-front:not([hidden])) .diary-card{
+  --turn:calc(var(--w)*1.776833);
+  flex:none;overflow:visible;max-width:none;max-height:none;position:relative;top:var(--offset);
+  width:var(--w);height:var(--turn);padding:0;margin:0;border:none;
+  border-radius:0;box-shadow:none;background:transparent url('./book/desk.png') 50% 50% /100% 100%;
+}
+.r14-room .diary-panel:has(.daily-front:not([hidden])) .diary-card::before,
+.r14-room .diary-panel:has(.daily-front:not([hidden])) .diary-card::after {
+  content:'';display:block;position:absolute;inset:auto 0 78% 0;pointer-events:none;
+  height:max(0px,calc(50dvh + var(--offset) - var(--turn)*.28 + 1px));width:100%;background:url('./book/desk.png') 50% 0 /100% 454.55%;
+  border:0;border-radius:0;opacity:1;z-index:0
+}
+.r14-room .diary-panel:has(.daily-front:not([hidden])) .diary-card::after{
+  top:76%;bottom:auto;height:max(0px,calc(50dvh - var(--turn)*.26 + 1px));
+  background-size:100% 416.67%;background-position:50% 100%
+}
+.r14-room .diary-panel:has(.daily-front:not([hidden])) .diary-title{
+  position:absolute;z-index:3;right:5%;top:calc(24.1% - 56px);border:0;padding:0;
+}
+.r14-room .diary-title:has(+ .diary-content .daily-front:not([hidden])) strong{
+  position:absolute;height:1px;width:1px;clip-path:inset(50%);overflow:hidden
+}
+.r14-room .diary-panel:has(.daily-front:not([hidden])) #diary-close,
+.r14-room .diary-panel .diary-content:has(.daily-front:not([hidden])) .diary-back{
+  color:#674527;background:#fff4dbe0;border:1px solid #fffaecac;
+  border-radius:25px;box-shadow:0 2px 6px #8c451326;min-height:44px;margin:0;
+  font:24px/1 system-ui,sans-serif
+}
+.r14-room .diary-panel .diary-content:has(.daily-front:not([hidden])) {
+  position:absolute;display:block;inset:0;margin:0;padding:0;overflow:visible
+}
+.r14-room .diary-panel .diary-content:has(.daily-front:not([hidden])) .diary-back{
+  position:absolute;z-index:3;top:calc(24.1% - 56px);right:calc(5% + 52px);padding:0 17px 1px 12px;font:17px var(--hand)
+}
+.r14-room .daily-leaf:has(.daily-front:not([hidden])){position:absolute;inset:0;display:block;container-type:inline-size}
+.r14-room .daily-print,.r14-room .daily-front{
+  position:absolute;display:block;margin:0;padding:0;border:0;background:none;color:#473427;font:inherit
+}
+.r14-room .daily-print{
+  left:9.4%;top:29.2%;width:34.5%;height:24.27%;overflow:hidden;
+  border-radius:13% 13% 11% 12% / 10%;cursor:zoom-in;
+  box-shadow:0 1px 5px #673e2436
+}
+.r14-room .daily-print img{
+  display:block;object-fit:contain;width:100%;height:100%;-webkit-touch-callout:none;user-select:none
+}
+.r14-room .daily-front{
+  left:51.3%;top:29.5%;width:32.1%;height:36%;text-align:left;
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+  font-family:var(--hand);font-size:clamp(13px,4cqw,28px);
+}
+.r14-room .daily-front[data-ink=tree],.r14-room .daily-front[data-ink=spring]{--seal:#376a52}
+.r14-room .daily-front[data-ink=lantern]{--seal:#ab402a}
+.r14-room .daily-front[data-ink=stars],.r14-room .daily-front[data-ink=autumn]{--seal:#92501e}
+.r14-room .daily-caption{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2.5cqw 0}
+.r14-room .daily-stamp{display:flex;align-items:center;gap:1cqw;color:var(--seal);font:500 3.55cqw Georgia,serif;white-space:nowrap}
+.r14-room .daily-stamp b{font:500 5.8cqw/1 Georgia,serif}
+.r14-room .daily-stamp span::after{content:' ·'}
+.r14-room .daily-seal{display:grid;place-items:center;color:var(--seal);transform:rotate(9deg);
+  border:1px solid currentColor;border-radius:50%;width:6.1cqw;height:6.1cqw}
+.r14-room .daily-seal svg{width:4.6cqw;height:4.6cqw}
+.r14-room .daily-lines{grid-row:2;grid-column:1/-1;display:grid;gap:1.3cqw}
+.r14-room .daily-lines strong{font-size:4.35cqw;font-weight:600;color:#344966;line-height:1.25;letter-spacing:0;text-wrap:balance}
+.r14-room .daily-lines span{font-size:3.4cqw;line-height:1.3;color:#875a36}
+.r14-room .daily-inscription{display:block;margin-top:3.1cqw;line-height:1.72;flex:1;
+  background:repeating-linear-gradient(transparent 0 calc(1.72em - 1px),#9c5f2533 calc(1.72em - 1px) 1.72em);
+  text-wrap:pretty;overflow-wrap:break-word;letter-spacing:.02em}
+.r14-room .daily-turn{display:block;min-height:44px;line-height:44px;text-align:right;font-weight:600;color:#304f6a}
+.r14-room .daily-leaf.is-enlarged .daily-print{
+  inset:50% auto auto 50%;width:min(89vw,65dvh,640px);height:auto;aspect-ratio:4/5;
+  transform:translate(-50%,-50%);z-index:5;cursor:zoom-out;border-radius:3px;
+  box-shadow:0 0 0 6px #fffaef,0 16px 46px #2d1006b0,0 0 0 200vmax #2c190da8
+}
+.r14-room .turn-sheet{display:none}
+@media(prefers-reduced-motion:no-preference){
+  .r14-room .turn-sheet{
+    display:block;position:absolute;inset:0;pointer-events:none;transform-origin:47.6% 48%;
+    background:url('./book/turn.png') center / 100% 100%;
+    clip-path:polygon(47.55% 26%,56% 25%,70.3% 24.3%,78% 23.7%,82% 23%,84% 22.1%,85.7% 20.2%,85% 24%,83% 29%,80% 34%,76% 40%,72% 45%,68% 50%,66.5% 54%,65.4% 59%,65.2% 66%,64.6% 67.7%,60% 67.6%,56% 67.8%,52% 68.6%,49% 69.7%,47.55% 70.5%);
+    animation:folio-turn .94s cubic-bezier(.31,.18,.26,1) both
+  }
+  @keyframes folio-turn {
+    0%{opacity:0;transform:perspective(1450px) rotateY(-133deg)}
+    23%{opacity:1;filter:brightness(.9) drop-shadow(-5px 9px 7px #522b135c)}
+    61%{transform:perspective(1450px) rotateY(0);opacity:1;filter:drop-shadow(4px 9px 3px #522b1338)}
+    100%{transform:perspective(1450px) rotateY(0) scaleX(1.05) skewY(2deg);opacity:0}
+  }
+  .r14-room .daily-caption,.r14-room .daily-inscription,.r14-room .daily-turn{animation:ink-dry .36s .63s both}
+  @keyframes ink-dry{from{opacity:0}to{opacity:1}}
+  .r14-room .daily-leaf.is-enlarged .daily-print{animation:raise-print .25s both}
+  @keyframes raise-print{from{opacity:.2;transform:translate(-50%,-50%) scale(.74)}}
+  .r14-room .calendar-grid,.r14-room .daily-letter:not([hidden]){animation:turn-month .32s both}
+  @keyframes turn-month{from{opacity:0;transform:perspective(1300px) rotateY(-20deg)}}
+}
+/* In wide views the desk runs past both edges of the portrait original.
+   Trace the actual book, strap and ribbon instead of repeating its lamp. */
+@media(min-aspect-ratio:9/10){
+  .r14-room .diary-panel:has(.daily-front:not([hidden])){
+    background:radial-gradient(ellipse at 10% 7%,#fff4b483,transparent 53%),
+      url('./book/desk.png') right 0 / 166% 510% no-repeat #ebb17a
+  }
+  .r14-room .diary-panel:has(.daily-front:not([hidden])) .diary-card{
+    background-color:transparent;background-image:none;
+    filter:drop-shadow(.15vw .45vw .25vw #793a1370) drop-shadow(.1vw 1vw 1vw #79451b54)
+  }
+  .r14-room .diary-panel:has(.daily-front:not([hidden])) .diary-card::before{
+    inset:0;width:100%;height:100%;background-size:100% 100%;z-index:-1;
+    clip-path:polygon(2% 25.2%,2.5% 24.6%,3.6% 24.3%,9% 24.2%,9.2% 24.5%,27% 24.1%,39% 24.3%,45% 24.8%,47.5% 25.4%,50% 24.9%,58% 24.4%,74% 24.1%,87.6% 24.5%,87.9% 24.2%,92.9% 24.2%,94% 24.5%,94.6% 25.3%,94.6% 44.7%,96.3% 45.1%,98% 45.9%,98.8% 47%,98.8% 52.6%,97.8% 53.4%,94.6% 54.2%,94.6% 70.9%,94% 71.6%,92.8% 72%,88.4% 72%,88% 71.7%,73% 71.8%,53% 71.8%,51.7% 75.3%,51% 77.7%,49.5% 80.8%,47.1% 85%,44.5% 85.6%,42.2% 86.7%,40.6% 87.8%,41.2% 86.2%,45.6% 80.9%,47.5% 77%,48% 72.4%,46% 72.4%,44% 72%,29% 71.8%,9.2% 71.7%,9% 72%,3.5% 72%,2.3% 71.5%,1.8% 70.9%)
+  }
+  .r14-room .diary-panel:has(.daily-front:not([hidden])) .diary-card::after{display:none}
+}
+@media(max-height:520px){
+  .r14-room .daily-front{font-size:3.8cqw}
+  .r14-room .daily-turn{position:absolute;top:100%;right:0;line-height:1;min-height:0;font-size:3.8cqw}
+}

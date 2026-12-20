@@ -427,7 +427,7 @@ struct AimeuProfileSetupView: View {
         Task {
             let ageOk = await session.submitAge(band)
             guard ageOk else { return }
-            let defaultHer = AimeuL10n.text("小鲸", "Xiaojing")
+            let defaultHer = "meu"  // meu-first: the companion introduced in onboarding is meu, never Xiaojing
             let profileOk = await session.submitProfile(userName: trimmed, herName: defaultHer)
             if profileOk {
                 onCompleted(trimmed, band)

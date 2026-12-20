@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Aimeu v2 · 多设备联调与 meu 概念工作室</title>
+<style>
+  :root {
+    --bg: #0f141c;
+    --panel: rgba(22, 29, 40, 0.94);
+    --panel-border: rgba(255, 255, 255, 0.09);
+    --surface: rgba(255, 255, 255, 0.05);
+    --surface-hover: rgba(255, 255, 255, 0.09);
+    --ink: #f3f6fb;
+    --muted: #93a1b5;
+    --accent: #6bb5ff;
+    --accent-soft: rgba(107, 181, 255, 0.16);
+    --mint: #5cd6b3;
+    --amber: #f7c86a;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: radial-gradient(circle at 22% 16%, #1b2434 0%, #0f141c 62%, #0a0d13 100%);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+    font-size: 13px;
+  }
+  .studio-root {
+    display: flex; flex-direction: column; width: 100%; height: 100%;
+  }
+
+  /* Top Control Header */
+  .topbar {
+    flex: 0 0 auto;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+    padding: 10px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--panel-border);
+    backdrop-filter: blur(18px);
+    z-index: 20;
+  }
+  .brand-badge {
+    display: flex; align-items: center; gap: 8px;
+    padding-right: 12px;
+    border-right: 1px solid var(--panel-border);
+  }
+  .brand-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: linear-gradient(135deg, #98d0ff, #4c93e8);
+    box-shadow: 0 0 10px rgba(107, 181, 255, 0.65);
+  }
+  .brand-title { font-weight: 700; font-size: 13.5px; letter-spacing: 0.02em; }
+  .brand-sub { font-size: 11px; color: var(--muted); }
+
+  .toolbar-group {
+    display: flex; align-items: center; gap: 4px;
+    background: var(--surface);
+    padding: 3px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .toolbar-label {
+    font-size: 11px; color: var(--muted); padding: 0 6px; user-select: none;
+  }
+  .seg-btn {
+    border: 0; background: transparent; color: var(--muted);
+    padding: 5px 9px; border-radius: 7px; font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
+  }
+  .seg-btn:hover { color: var(--ink); background: var(--surface-hover); }
+  .seg-btn.active {
+    color: #0b1626; background: #e8f3ff; font-weight: 600;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+  }
+  .seg-btn.preset-btn.active {
+    background: linear-gradient(135deg, #74bfff, #4e98ea);
+    color: #061322;
+  }
+
+  .topbar-right {
+    margin-left: auto; display: flex; align-items: center; gap: 8px;
+  }
+  .link-pill {
+    text-decoration: none; color: var(--ink); font-size: 12px;
+    padding: 6px 10px; border-radius: 8px;
+    background: var(--surface); border: 1px solid var(--panel-border);
+    transition: background 0.15s;
+  }
+  .link-pill:hover { background: var(--surface-hover); }
+  .toggle-panel-btn {
+    border: 1px solid rgba(107, 181, 255, 0.35);
+    background: var(--accent-soft); color: #cde6ff;
+    padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 600;
+    cursor: pointer;
+  }
+  .toggle-panel-btn:hover { background: rgba(107, 181, 255, 0.25); }
+
+  /* Workspace */
+  .workspace {
+    flex: 1 1 auto; display: flex; min-height: 0; overflow: hidden;
+  }
+
+  /* Left / Main Stage */
+  .stage-area {
+    flex: 1 1 auto; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 18px 20px; position: relative; overflow: hidden; min-width: 0;
+  }
+  .stage-meta {
+    position: absolute; top: 12px; left: 18px;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11.5px; color: var(--muted);
+    background: rgba(15, 20, 28, 0.72);
+    padding: 5px 10px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.08);
+    backdrop-filter: blur(10px);
+    z-index: 5;
+  }
+  .stage-meta strong { color: var(--ink); font-weight: 600; }
+
+  .bezel-scale-host {
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; height: 100%;
+  }
+  .device-shell {
+    position: relative;
+    transform-origin: center center;
+    background: linear-gradient(155deg, #2b323d, #161a22);
+    box-shadow:
+      0 28px 70px rgba(0, 0, 0, 0.58),
+      0 0 0 1px rgba(255, 255, 255, 0.14),
+      inset 0 0 0 2px rgba(255, 255, 255, 0.05);
+    transition: width 0.2s ease, height 0.2s ease, border-radius 0.2s ease, padding 0.2s ease;
+  }
+  .device-shell.shell-phone { padding: 14px; border-radius: 52px; }
+  .device-shell.shell-classic { padding: 48px 14px 52px; border-radius: 38px; }
+  .device-shell.shell-foldable {
+    padding: 14px 18px; border-radius: 26px;
+    background: linear-gradient(90deg, #252b35 0%, #171b22 49.6%, #0b0e13 50%, #171b22 50.4%, #252b35 100%);
+  }
+  .device-shell.shell-tablet { padding: 18px; border-radius: 30px; }
+
+  .screen-clip {
+    position: relative; width: 100%; height: 100%; overflow: hidden;
+    background: #eef4fa;
+  }
+  .shell-phone .screen-clip { border-radius: 40px; }
+  .shell-classic .screen-clip { border-radius: 6px; }
+  .shell-foldable .screen-clip { border-radius: 14px; }
+  .shell-tablet .screen-clip { border-radius: 16px; }
+
+  .dynamic-island {
+    display: none; position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    width: 118px; height: 32px; border-radius: 20px; background: #090b0f;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+    z-index: 12; pointer-events: none;
+  }
+  .shell-phone .dynamic-island { display: block; }
+
+  .home-button {
+    display: none; position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.22);
+    background: rgba(0,0,0,0.25); pointer-events: none;
+  }
+  .shell-classic .home-button { display: block; }
+
+  .fold-hinge {
+    display: none; position: absolute; top: 14px; bottom: 14px; left: 50%; width: 2px;
+    transform: translateX(-50%);
+    background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(0,0,0,0.45), rgba(255,255,255,0.05));
+    z-index: 10; pointer-events: none;
+  }
+  .shell-foldable .fold-hinge { display: block; }
+
+  iframe#v2-frame {
+    width: 100%; height: 100%; border: 0; display: block; background: #f4f7fb;
+  }
+
+  /* Right Side Panel */
+  .side-panel {
+    flex: 0 0 410px; width: 410px;
+    background: var(--panel);
+    border-left: 1px solid var(--panel-border);
+    display: flex; flex-direction: column; min-height: 0;
+    transition: width 0.2s ease, flex-basis 0.2s ease, opacity 0.2s ease;
+  }
+  .side-panel.collapsed {
+    flex: 0 0 0px; width: 0px; overflow: hidden; border-left: 0; opacity: 0;
+  }
+  .side-scroll {
+    flex: 1 1 auto; overflow-y: auto; padding: 14px 16px 24px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .side-scroll::-webkit-scrollbar { width: 6px; }
+  .side-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 4px; }
+
+  .sim-banner {
+    padding: 10px 12px; border-radius: 12px;
+    background: rgba(247, 200, 106, 0.11);
+    border: 1px solid rgba(247, 200, 106, 0.28);
+    color: #f6ddb0; font-size: 12px; line-height: 1.5;
+  }
+  .sim-banner strong { color: #ffe6b8; }
+
+  .panel-card {
+    background: var(--surface);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px; padding: 12px 13px;
+  }
+  .panel-card h3 {
+    margin: 0 0 8px; font-size: 13px; font-weight: 700;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .tag-chip {
+    font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+    background: var(--accent-soft); color: #b7dbff;
+  }
+  .tag-chip.mint { background: rgba(92, 214, 179, 0.16); color: #9ff0d8; }
+
+  .state-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px;
+    font-size: 11.5px;
+  }
+  .state-item {
+    background: rgba(0,0,0,0.22); border-radius: 8px; padding: 6px 8px;
+  }
+  .state-k { color: var(--muted); font-size: 10.5px; display: block; margin-bottom: 2px; }
+  .state-v { color: var(--ink); font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  .concept-list {
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .concept-card {
+    display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 11px;
+    padding: 10px; border-radius: 12px;
+    background: rgba(255,255,255,0.035);
+    border: 1.5px solid rgba(255,255,255,0.08);
+    cursor: pointer; transition: all 0.16s ease; text-align: left; color: inherit;
+  }
+  .concept-card:hover { background: rgba(255,255,255,0.065); border-color: rgba(107,181,255,0.4); }
+  .concept-card.active {
+    background: rgba(107, 181, 255, 0.13);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(107, 181, 255, 0.35);
+  }
+  .concept-thumb {
+    width: 84px; height: 84px; border-radius: 10px; overflow: hidden;
+    background: #eef4fa; display: flex; align-items: center; justify-content: center;
+  }
+  .concept-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .concept-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px;
+  }
+  .concept-name { font-weight: 700; font-size: 12.5px; color: #f6f9ff; }
+  .concept-code {
+    font-size: 10px; color: #9fcfff; background: rgba(107,181,255,0.14);
+    padding: 1px 6px; border-radius: 999px;
+  }
+  .concept-sub { font-size: 11.5px; color: #c8d4e3; line-height: 1.4; margin-bottom: 5px; }
+  .concept-specs {
+    margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px;
+    font-size: 11px; color: var(--muted); line-height: 1.38;
+  }
+
+  .switcher-notes {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11.5px; line-height: 1.45;
+  }
+  .switcher-opt {
+    padding: 9px; border-radius: 10px; background: rgba(0,0,0,0.2);
+    border: 1px solid rgba(255,255,255,0.07); cursor: pointer;
+  }
+  .switcher-opt.active {
+    border-color: var(--mint); background: rgba(92, 214, 179, 0.12);
+  }
+  .switcher-opt strong { display: block; margin-bottom: 3px; color: var(--ink); }
+  .switcher-opt span { color: var(--muted); font-size: 11px; }
+
+  .sim-legend {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;
+  }
+  .legend-pill {
+    font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+  }
+  .legend-pill.real { background: rgba(92, 214, 179, 0.16); color: #9ff0d8; }
+  .legend-pill.sim { background: rgba(107, 181, 255, 0.16); color: #b7dbff; }
+  .legend-pill.hw { background: rgba(247, 200, 106, 0.16); color: #ffe0a3; }
+
+  .sim-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+  }
+  .sim-btn {
+    border: 1px solid rgba(255,255,255,0.10);
+    background: rgba(255,255,255,0.05);
+    color: var(--ink); font-size: 11.5px; font-weight: 500;
+    padding: 7px 8px; border-radius: 9px; cursor: pointer; text-align: left;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .sim-btn:hover { background: rgba(107,181,255,0.18); border-color: rgba(107,181,255,0.45); }
+  .sim-btn.warn { border-color: rgba(247,200,106,0.35); color: #ffe0a3; }
+  .sim-btn.subtle { color: var(--muted); }
+  .receipt-row {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,0.07);
+  }
+  .receipt-chip {
+    border: 1px solid rgba(255,255,255,0.12); background: rgba(0,0,0,0.25);
+    color: var(--muted); font-size: 11px; padding: 4px 8px; border-radius: 8px; cursor: pointer;
+  }
+  .receipt-chip.active { background: var(--accent-soft); color: #cde6ff; border-color: var(--accent); }
+
+  @media (max-width: 1120px) {
+    .side-panel { flex: 0 0 340px; width: 340px; }
+  }
+
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="studio-root">
+  <header class="topbar">
+    <div class="brand-badge">
+      <span class="brand-dot"></span>
+      <div>
+        <div class="brand-title">Aimeu v2 · Stage 1 Studio</div>
+        <div class="brand-sub">meu 优先双路径 · 角色隔离预览</div>
+      </div>
+    </div>
+
+    <div class="toolbar-group" id="device-bar" aria-label="设备切换">
+      <span class="toolbar-label">机型</span>
+      <button class="seg-btn" data-device="se">iPhone SE</button>
+      <button class="seg-btn active" data-device="pro">15 Pro</button>
+      <button class="seg-btn" data-device="max">Pro Max</button>
+      <button class="seg-btn" data-device="duo">折叠屏 Duo</button>
+      <button class="seg-btn" data-device="ipadP">iPad 竖屏</button>
+      <button class="seg-btn" data-device="ipadL">iPad 横屏</button>
+    </div>
+
+    <div class="toolbar-group" id="step-bar" aria-label="流程直达">
+      <span class="toolbar-label">页面</span>
+      <button class="seg-btn" data-step="splash">S0 开屏</button>
+      <button class="seg-btn" data-step="s1">S1 登录</button>
+      <button class="seg-btn active" data-step="s2">S2 meu</button>
+      <button class="seg-btn" data-step="profile">资料</button>
+      <button class="seg-btn" data-step="branch">S3 分流</button>
+      <button class="seg-btn" data-step="pair">S4 配对</button>
+      <button class="seg-btn" data-step="reveal">揭晓</button>
+      <button class="seg-btn" data-step="s6">S6 客厅</button>
+    </div>
+
+    <div class="toolbar-group" id="preset-bar" aria-label="测试场景预设">
+      <span class="toolbar-label">场景</span>
+      <button class="seg-btn preset-btn" data-preset="new-no-figure">新号无手办 → meu</button>
+      <button class="seg-btn preset-btn" data-preset="returning-bound-online">已绑在线回访</button>
+      <button class="seg-btn preset-btn" data-preset="ble-service-unready">蓝牙连·服务未就绪</button>
+      <button class="seg-btn preset-btn" data-preset="first-voice-demo">首次发声与打断</button>
+      <button class="seg-btn preset-btn" data-preset="legacy-restore">老账号回归</button>
+    </div>
+
+    <div class="toolbar-group" id="switcher-bar" aria-label="多角色切换器样式">
+      <span class="toolbar-label">切换样式</span>
+      <button class="seg-btn active" data-switcher="status">状态卡内切换</button>
+      <button class="seg-btn" data-switcher="top-pill">右上角胶囊</button>
+    </div>
+
+    <div class="topbar-right">
+      <a class="link-pill" href="../aimeu-device-studio.html">← v1 工作室</a>
+      <button class="toggle-panel-btn" id="toggle-panel-btn">收起工程对比</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <main class="stage-area" id="stage-area">
+      <div class="stage-meta" id="stage-meta">
+        <strong id="meta-device-name">iPhone 15 Pro</strong>
+        <span>·</span>
+        <span id="meta-dim">393 × 852</span>
+        <span>·</span>
+        <span id="meta-step">step: s2</span>
+      </div>
+
+      <div class="bezel-scale-host">
+        <div class="device-shell shell-phone" id="device-shell">
+          <div class="dynamic-island"></div>
+          <div class="fold-hinge"></div>
+          <div class="screen-clip">
+            <iframe id="v2-frame" src="aimeu-v2-preview.html?step=s2&safeTop=44&v=3" title="Aimeu v2 Preview"></iframe>
+          </div>
+          <div class="home-button"></div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="side-panel" id="side-panel">
+      <div class="side-scroll">
+        <div class="sim-banner">
+          <strong>[模拟接口 / 状态提示]</strong> 当前 Stage 1 为本地交互原型：邮箱验证码、3 步 BLE/Wi-Fi/服务端绑定及失败码（<code>not_found</code> / <code>already_bound</code> 等）、对话回复及「内测 1 元/天合并额度」均为前端状态机模拟，用于确认流程、视觉与角色隔离规则，正式 Swift 与后端契约将在 Stage 2–3 落地。
+        </div>
+
+        <section class="panel-card">
+          <h3>
+            <span>实时状态监测</span>
+            <span class="tag-chip mint" id="inspector-char">active: meu</span>
+          </h3>
+          <div class="state-grid">
+            <div class="state-item">
+              <span class="state-k">当前步骤</span>
+              <span class="state-v" id="st-step">s2</span>
+            </div>
+            <div class="state-item">
+              <span class="state-k">激活角色</span>
+              <span class="state-v" id="st-char">meu</span>
+            </div>
+            <div class="state-item">
+              <span class="state-k">meu 方案</span>
+              <span class="state-v" id="st-concept">v1</span>
+            </div>
+            <div class="state-item">
+              <span class="state-k">切换器风格</span>
+              <span class="state-v" id="st-switcher">status</span>
+            </div>
+            <div class="state-item">
+              <span class="state-k">已解锁设备</span>
+              <span class="state-v" id="st-devices">0</span>
+            </div>
+            <div class="state-item">
+              <span class="state-k">布局形态</span>
+              <span class="state-v" id="st-form">standardPhone</span>
+            </div>
+            <div class="state-item">
+              <span class="state-k">手办语音态</span>
+              <span class="state-v" id="st-hw-phase">idle</span>
+            </div>
+            <div class="state-item">
+              <span class="state-k">实体轮次 / 打断</span>
+              <span class="state-v" id="st-hw-turns">0 / 0</span>
+            </div>
+            <div class="state-item">
+              <span class="state-k">短按拦截</span>
+              <span class="state-v" id="st-hw-short">0</span>
+            </div>
+            <div class="state-item">
+              <span class="state-k">当前角色消息</span>
+              <span class="state-v" id="st-history-cnt">0</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-card">
+          <h3>
+            <span>手办实体按键回执模拟器</span>
+            <span class="tag-chip">仅调试栏 · 手机无语音键</span>
+          </h3>
+          <div class="sim-legend">
+            <span class="legend-pill real">真实回执契约</span>
+            <span class="legend-pill sim">当前前端模拟</span>
+            <span class="legend-pill hw">待实机验证</span>
+          </div>
+          <div class="sim-grid" id="hw-sim-grid">
+            <button type="button" class="sim-btn" data-hw-event="hold_start">1. 按住收音 (REC)</button>
+            <button type="button" class="sim-btn" data-hw-event="release_wait">2. 松开等待 (WAIT)</button>
+            <button type="button" class="sim-btn" data-hw-event="play_start">3. 手办播放 (PLAY)</button>
+            <button type="button" class="sim-btn warn" data-hw-event="hold_start">4. 播中按住打断 (→REC)</button>
+            <button type="button" class="sim-btn" data-hw-event="play_end">5. 播完恢复 (IDLE)</button>
+            <button type="button" class="sim-btn warn" data-hw-event="short_press">短按误触 (0空消息)</button>
+            <button type="button" class="sim-btn warn" data-hw-event="missing_receipt">无回执/事件缺失</button>
+            <button type="button" class="sim-btn subtle" data-hw-event="reset">重置对话状态</button>
+          </div>
+          <div class="receipt-row">
+            <button type="button" class="receipt-chip active" data-usage-rcpt="unknown">额度：未知(不填92%)</button>
+            <button type="button" class="receipt-chip" data-usage-rcpt="68">额度回执：68%</button>
+            <button type="button" class="receipt-chip active" data-bat-rcpt="unknown">电量：未知(--)</button>
+            <button type="button" class="receipt-chip" data-bat-rcpt="76">电量回执：76%</button>
+          </div>
+        </section>
+
+        <section class="panel-card">
+          <h3>
+            <span>meu 1:1 同形釉瓷微调（三选一）</span>
+            <span class="tag-chip">1:1 图标廓形 · 亮瓷 · 零屏幕</span>
+          </h3>
+          <div class="concept-list" id="concept-list">
+            <button class="concept-card active" data-concept="v1">
+              <div class="concept-thumb">
+                <img src="../core/assets/meu-concept-1-card.png?v=2" alt="方案一：苹果高亮釉瓷版" />
+              </div>
+              <div>
+                <div class="concept-head">
+                  <span class="concept-name">方案一 · 苹果高亮釉瓷版</span>
+                  <span class="concept-code">v1</span>
+                </div>
+                <div class="concept-sub">严格 1:1 图标轮廓，类 AirPods 纯雪白高光釉瓷壳体，高光锐利纯净。</div>
+                <ul class="concept-specs">
+                  <li>• 眼部：深靛蓝 <code>#09214A</code> 高光嵌件，静态零屏幕</li>
+                  <li>• 腔体：前壳一体无接缝（合模线藏于底/背），低成本易组装</li>
+                  <li>• 质感：纯净高光雪白，苹果硬件家族一致性最强</li>
+                </ul>
+              </div>
+            </button>
+
+            <button class="concept-card" data-concept="v2">
+              <div class="concept-thumb">
+                <img src="../core/assets/meu-concept-2-card.png?v=2" alt="方案二：温润暖白珠光瓷版" />
+              </div>
+              <div>
+                <div class="concept-head">
+                  <span class="concept-name">方案二 · 温润暖白珠光瓷版</span>
+                  <span class="concept-code">v2</span>
+                </div>
+                <div class="concept-sub">同等 1:1 轮廓，改用暖象牙白骨瓷珠光釉，高光更柔和温润。</div>
+                <ul class="concept-specs">
+                  <li>• 眼部：静态深海蓝嵌件眼，零屏幕低功耗</li>
+                  <li>• 腔体：前壳一体无正面缝，声学腔体与底盖隐藏下方</li>
+                  <li>• 质感：略带奶油骨瓷温润感，久看温馨耐脏</li>
+                </ul>
+              </div>
+            </button>
+
+            <button class="concept-card" data-concept="v3">
+              <div class="concept-thumb">
+                <img src="../core/assets/meu-concept-3-card.png?v=2" alt="方案三：冰釉微透高光版" />
+              </div>
+              <div>
+                <div class="concept-head">
+                  <span class="concept-name">方案三 · 冰釉微透高光版</span>
+                  <span class="concept-code">v3</span>
+                </div>
+                <div class="concept-sub">纯白高光内胆外包清透冰蓝清漆釉层，轮廓边沿呈清澈玻璃质感。</div>
+                <ul class="concept-specs">
+                  <li>• 眼部：静态嵌件眼神固定，清漆折射立体层深</li>
+                  <li>• 腔体：双料透明表层包覆，零屏幕高耐刮性</li>
+                  <li>• 质感：双层清釉冷蓝包边，桌搭精致度突出</li>
+                </ul>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <section class="panel-card">
+          <h3>
+            <span>多角色切换入口对比</span>
+            <span class="tag-chip">已解锁多角色时出现</span>
+          </h3>
+          <div class="switcher-notes">
+            <div class="switcher-opt active" data-switcher-opt="status">
+              <strong>A · 状态卡内切换</strong>
+              <span>与当前角色头像、在线态聚合展示，不新增顶栏浮层，客厅视野最通透。</span>
+            </div>
+            <div class="switcher-opt" data-switcher-opt="top-pill">
+              <strong>B · 右上角胶囊</strong>
+              <span>常驻顶部胶囊弹出角色菜单，多 IP（未来 3+ 角色）扩展切换最快。</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(() => {
+  const DEVICES = {
+    se:    { name: 'iPhone SE',      w: 375,  h: 667,  shell: 'classic',  safeTop: 0,  form: 'compactPhone' },
+    pro:   { name: 'iPhone 15 Pro',  w: 393,  h: 852,  shell: 'phone',    safeTop: 44, form: 'standardPhone' },
+    max:   { name: 'iPhone Pro Max', w: 430,  h: 932,  shell: 'phone',    safeTop: 44, form: 'largePhone' },
+    duo:   { name: '折叠屏 Duo',      w: 680,  h: 720,  shell: 'foldable', safeTop: 0,  form: 'foldableSquare' },
+    ipadP: { name: 'iPad 竖屏',       w: 768,  h: 1024, shell: 'tablet',   safeTop: 0,  form: 'tabletPortrait' },
+    ipadL: { name: 'iPad 横屏',       w: 1180, h: 820,  shell: 'tablet',   safeTop: 0,  form: 'tabletLandscape' },
+  };
+
+  let currentDevice = 'pro';
+  let currentConcept = 'v1';
+  let currentSwitcher = 'status';
+
+  const frame = document.getElementById('v2-frame');
+  const shell = document.getElementById('device-shell');
+  const stageArea = document.getElementById('stage-area');
+  const sidePanel = document.getElementById('side-panel');
+  const togglePanelBtn = document.getElementById('toggle-panel-btn');
+
+  function sendControl(patch) {
+    if (!frame || !frame.contentWindow) return;
+    frame.contentWindow.postMessage({ type: 'v2-control', ...patch }, '*');
+  }
+
+  function applyDevice(key) {
+    const d = DEVICES[key] || DEVICES.pro;
+    currentDevice = key;
+    shell.className = `device-shell shell-${d.shell}`;
+    const padX = d.shell === 'foldable' ? 36 : d.shell === 'tablet' ? 36 : 28;
+    const padY = d.shell === 'classic' ? 100 : d.shell === 'tablet' ? 36 : 28;
+    shell.style.width = `${d.w + padX}px`;
+    shell.style.height = `${d.h + padY}px`;
+    document.getElementById('meta-device-name').textContent = d.name;
+    document.getElementById('meta-dim').textContent = `${d.w} × ${d.h}`;
+    document.querySelectorAll('#device-bar .seg-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.device === key);
+    });
+    sendControl({ safeTop: d.safeTop });
+    fitStage();
+  }
+
+  function fitStage() {
+    const rect = stageArea.getBoundingClientRect();
+    const d = DEVICES[currentDevice] || DEVICES.pro;
+    const padX = d.shell === 'foldable' ? 36 : d.shell === 'tablet' ? 36 : 28;
+    const padY = d.shell === 'classic' ? 100 : d.shell === 'tablet' ? 36 : 28;
+    const totalW = d.w + padX;
+    const totalH = d.h + padY;
+    const availW = Math.max(240, rect.width - 44);
+    const availH = Math.max(240, rect.height - 64);
+    const scale = Math.min(1, availW / totalW, availH / totalH);
+    shell.style.transform = `scale(${scale.toFixed(4)})`;
+  }
+
+  function setActiveConcept(c) {
+    currentConcept = c;
+    document.querySelectorAll('.concept-card').forEach(el => {
+      el.classList.toggle('active', el.dataset.concept === c);
+    });
+    sendControl({ meuConcept: c });
+  }
+
+  function setActiveSwitcher(s) {
+    currentSwitcher = s;
+    document.querySelectorAll('#switcher-bar .seg-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.switcher === s);
+    });
+    document.querySelectorAll('.switcher-opt').forEach(el => {
+      el.classList.toggle('active', el.dataset.switcherOpt === s);
+    });
+    sendControl({ switcherStyle: s });
+  }
+
+  document.querySelectorAll('#device-bar .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyDevice(btn.dataset.device));
+  });
+
+  document.querySelectorAll('#step-bar .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#preset-bar .seg-btn').forEach(p => p.classList.remove('active'));
+      sendControl({ step: btn.dataset.step });
+    });
+  });
+
+  document.querySelectorAll('#preset-bar .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#preset-bar .seg-btn').forEach(p => p.classList.toggle('active', p === btn));
+      sendControl({ preset: btn.dataset.preset });
+    });
+  });
+
+  document.querySelectorAll('#switcher-bar .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => setActiveSwitcher(btn.dataset.switcher));
+  });
+  document.querySelectorAll('.switcher-opt').forEach(el => {
+    el.addEventListener('click', () => setActiveSwitcher(el.dataset.switcherOpt));
+  });
+
+  document.querySelectorAll('.concept-card').forEach(card => {
+    card.addEventListener('click', () => setActiveConcept(card.dataset.concept));
+  });
+
+  document.querySelectorAll('[data-hw-event]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sendControl({ hwEvent: btn.dataset.hwEvent });
+    });
+  });
+
+  document.querySelectorAll('[data-usage-rcpt]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-usage-rcpt]').forEach(b => b.classList.toggle('active', b === btn));
+      sendControl({ usageReceipt: btn.dataset.usageRcpt });
+    });
+  });
+
+  document.querySelectorAll('[data-bat-rcpt]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-bat-rcpt]').forEach(b => b.classList.toggle('active', b === btn));
+      sendControl({ batteryReceipt: btn.dataset.batRcpt });
+    });
+  });
+
+  togglePanelBtn.addEventListener('click', () => {
+    const collapsed = sidePanel.classList.toggle('collapsed');
+    togglePanelBtn.textContent = collapsed ? '展开工程对比' : '收起工程对比';
+    setTimeout(fitStage, 220);
+  });
+
+  window.addEventListener('message', (event) => {
+    const msg = event.data;
+    if (!msg || msg.type !== 'v2-state') return;
+    document.getElementById('meta-step').textContent = `step: ${msg.step}`;
+    document.getElementById('st-step').textContent = msg.step || '-';
+    document.getElementById('st-char').textContent = msg.activeCharacterId || '-';
+    document.getElementById('st-concept').textContent = msg.meuConcept || '-';
+    document.getElementById('st-switcher').textContent = msg.switcherStyle || '-';
+    document.getElementById('st-devices').textContent = typeof msg.devices === 'number' ? msg.devices : (Array.isArray(msg.devices) ? msg.devices.length : 0);
+    document.getElementById('st-form').textContent = msg.formFactor || '-';
+    document.getElementById('st-hw-phase').textContent = msg.hwPhase || 'idle';
+    document.getElementById('st-hw-turns').textContent = `${msg.hwTurnSeq ?? 0} / ${msg.hwInterrupted ?? 0}`;
+    document.getElementById('st-hw-short').textContent = msg.hwShortPress ?? 0;
+    document.getElementById('st-history-cnt').textContent = msg.historyCount ?? 0;
+    document.getElementById('inspector-char').textContent = `active: ${msg.activeCharacterId || 'meu'}`;
+
+    document.querySelectorAll('#step-bar .seg-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.step === msg.step);
+    });
+    if (msg.meuConcept && msg.meuConcept !== currentConcept) {
+      currentConcept = msg.meuConcept;
+      document.querySelectorAll('.concept-card').forEach(el => {
+        el.classList.toggle('active', el.dataset.concept === msg.meuConcept);
+      });
+    }
+    if (msg.switcherStyle && msg.switcherStyle !== currentSwitcher) {
+      currentSwitcher = msg.switcherStyle;
+      document.querySelectorAll('#switcher-bar .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.switcher === msg.switcherStyle);
+      });
+      document.querySelectorAll('.switcher-opt').forEach(el => {
+        el.classList.toggle('active', el.dataset.switcherOpt === msg.switcherStyle);
+      });
+    }
+  });
+
+  frame.addEventListener('load', () => {
+    const d = DEVICES[currentDevice] || DEVICES.pro;
+    sendControl({
+      safeTop: d.safeTop,
+      meuConcept: currentConcept,
+      switcherStyle: currentSwitcher,
+    });
+  });
+
+  window.addEventListener('resize', fitStage);
+  applyDevice('pro');
+})();
+</script>
+</body>
+</html>

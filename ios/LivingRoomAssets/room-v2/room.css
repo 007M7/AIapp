@@ -1,0 +1,87 @@
+@import url('./shelf.css?v=4');
+@import url('./diary-cards.css?v=spread1');
+/* Transform the scenery and physical targets together. Keep screen-space UI still. */
+.stage.s6-stage.r14-room{perspective:none;overflow:clip;background:#e8d2bb}
+.r14-room .room-wide{position:absolute;inset:0;z-index:2;pointer-events:none}
+.stage.r14-room > :is(.room,#outdoors,.lamp-light,.sunlight,.s6-contact-shadow,.decor-tree,.s6-girl,.meu-hero){display:none!important}
+.r14-room .room-panorama{position:absolute;z-index:2;pointer-events:none}
+.room-panorama > img{width:100%;height:100%;display:block;pointer-events:none}
+.r14-room .room-panorama:after{content:'';position:absolute;left:55.465%;top:45.5%;width:15%;height:18.75%;transform:translate(-50%,-50%);opacity:0;transition:opacity .3s;background:radial-gradient(ellipse,#ffebb7bf,transparent 68%);pointer-events:none}
+.r14-room[data-lamp="on"] .room-panorama:after{opacity:1}
+.r14-room .figure-status.is-collapsed .status-content{display:none}
+.r14-room .status-avatar img{object-fit:cover;background:#498fdf}
+.r14-room .dock .dock-toggle .mic-glass{width:64px;height:64px;background:#377ad0 url('../assets/aimeu-icon-1024.png') center / cover no-repeat;border:1px solid #fff;border-radius:50%}
+.r14-room .dock .dock-toggle .mic-glass > svg,.r14-room .dock .dock-splash{display:none}
+.r14-room .dock .dock-toggle .mic-glass::before,.r14-room .dock .dock-toggle .mic-glass::after{display:none}
+.r14-room .dock .dock-toggle{width:64px;height:64px;top:8px}
+.stage.s6-stage.r14-room .dock{bottom:max(26px,env(safe-area-inset-bottom))}
+@media(prefers-reduced-motion:reduce){.r14-room .room-panorama:after{transition:none}}
+
+/* Round 38: window close-up (time / weather / decor from the room state, no weather service). */
+.r14-room :is(.window-open,#window-detail,.window-detail *)[hidden]{display:none!important}
+.r14-room .window-open{
+  position:absolute;left:32.2%;top:21.5%;width:19%;height:32%;
+  display:block;pointer-events:auto;touch-action:manipulation;margin:0;border:0;padding:0;
+  min-width:44px;min-height:44px;box-shadow:none;background:transparent;cursor:pointer;
+  border-radius:14px;outline-offset:2px;-webkit-tap-highlight-color:transparent;
+}
+.r14-room .window-open:focus-visible{outline:3px solid #fff7da}
+.r14-room .window-open:active{background:#fff2cc1f}
+.r14-room.at-window > :is(.figure-status,.dock){visibility:hidden;pointer-events:none}
+.r14-room #window-detail{
+  position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;
+  padding:max(18px,env(safe-area-inset-top,0px)) 16px max(18px,env(safe-area-inset-bottom,0px));
+  background:rgba(58,42,28,.46);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  color:#473423;font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+}
+.r14-room .window-card{
+  width:min(92vw,340px);max-height:100%;overflow:auto;background:#fffaf1;border-radius:22px;
+  box-shadow:0 18px 50px #2a170733;border:1px solid #fff;
+}
+.r14-room .window-sky{
+  position:relative;height:168px;border-radius:20px 20px 0 0;overflow:hidden;
+  background:linear-gradient(#9ec9f4,#d9ecfb 62%,#bfe0f5);transition:background .3s ease;
+}
+.r14-room .window-sun{position:absolute;left:68%;top:16%;width:40px;height:40px;border-radius:50%;
+  background:radial-gradient(circle,#fff6cf,#ffd98a 60%,#ffc96b00);opacity:1;transition:opacity .3s}
+.r14-room .window-cloud{position:absolute;height:18px;border-radius:999px;background:#fff;opacity:.85;
+  box-shadow:18px -6px 0 4px #fff,36px 0 0 0 #fff;transition:opacity .3s}
+.r14-room .window-cloud.a{left:10%;top:30%;width:58px}
+.r14-room .window-cloud.b{left:48%;top:48%;width:44px;opacity:.7}
+.r14-room .window-sea{position:absolute;left:0;right:0;bottom:0;height:44%;
+  background:linear-gradient(#7fb8e6,#4f8fc9);opacity:.92}
+.r14-room .window-rain,.r14-room .window-snow{position:absolute;inset:0 0 44% 0;opacity:0;transition:opacity .3s}
+.r14-room .window-rain{background:repeating-linear-gradient(105deg,#e8f3ff99 0 1px,transparent 1px 9px)}
+.r14-room .window-snow{background:radial-gradient(circle,#fff 1.4px,transparent 1.7px) 0 0/16px 16px}
+.r14-room #window-detail[data-weather=cloudy] .window-sky{background:linear-gradient(#a9b8c9,#d9e2ea 62%,#c3d0dc)}
+.r14-room #window-detail[data-weather=drizzle] .window-sky,
+.r14-room #window-detail[data-weather=rain] .window-sky,
+.r14-room #window-detail[data-weather=heavy] .window-sky,
+.r14-room #window-detail[data-weather=storm] .window-sky{background:linear-gradient(#8a99ad,#b7c3cf 62%,#9fb2c4)}
+.r14-room #window-detail[data-weather=drizzle] .window-rain,
+.r14-room #window-detail[data-weather=rain] .window-rain,
+.r14-room #window-detail[data-weather=heavy] .window-rain,
+.r14-room #window-detail[data-weather=storm] .window-rain{opacity:.7}
+.r14-room #window-detail[data-weather=cloudy] .window-sun,
+.r14-room #window-detail[data-weather=drizzle] .window-sun,
+.r14-room #window-detail[data-weather=rain] .window-sun,
+.r14-room #window-detail[data-weather=heavy] .window-sun,
+.r14-room #window-detail[data-weather=storm] .window-sun,
+.r14-room #window-detail[data-weather=snow] .window-sun,
+.r14-room #window-detail[data-weather=fog] .window-sun{opacity:0}
+.r14-room #window-detail[data-weather=fog] .window-sky{background:linear-gradient(#c9cdd2,#e3e6e9 62%,#cfd6dc)}
+.r14-room #window-detail[data-weather=snow] .window-sky{background:linear-gradient(#c5d4e6,#eef4fa 62%,#d7e3ef)}
+.r14-room #window-detail[data-weather=snow] .window-snow{opacity:.9}
+.r14-room #window-detail[data-weather=wind] .window-cloud{transform:translateX(14px)}
+.r14-room .window-info{padding:14px 18px 6px}
+.r14-room .window-clock{font-size:34px;font-weight:600;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:#3c2b1d}
+.r14-room .window-weather{font-size:17px;font-weight:600;margin-top:2px}
+.r14-room .window-decor{font-size:12.5px;color:#8a7562;margin-top:2px}
+.r14-room .window-note{font-size:11.5px;line-height:1.55;color:#8a7562;margin:10px 0 12px}
+.r14-room .window-back{
+  display:inline-flex;align-items:center;gap:3px;min-height:44px;margin:0 0 16px 18px;padding:0 16px;
+  border:1px solid #e6d6c2;border-radius:30px;background:#fffaf1;color:#5c4232;cursor:pointer;
+  font:500 14px/1.2 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;box-shadow:0 3px 12px #4b271620;
+}
+.r14-room .window-back:active{transform:scale(.96)}
+@media (prefers-reduced-motion:reduce){.r14-room .window-sky,.r14-room #window-detail *{transition:none}}

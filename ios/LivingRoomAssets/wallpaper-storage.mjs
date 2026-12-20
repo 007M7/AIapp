@@ -5,3 +5,9 @@ async function run(mode,action){const db=await open();return new Promise((resolv
 export const loadWallpaper=()=>run('readonly',store=>store.get(KEY));
 export const saveWallpaper=blob=>run('readwrite',store=>store.put(blob,KEY));
 export const deleteWallpaper=()=>run('readwrite',store=>store.delete(KEY));
+
+// Independent of the chat wallpaper. Keep the original photo and its framing together.
+const FRAME = 'frame:bookshelf:01';
+export const loadFrame = () => run('readonly',store=>store.get(FRAME));
+export const saveFrame = record => run('readwrite',store=>store.put(record,FRAME));
+export const deleteFrame = () => run('readwrite',store=>store.delete(FRAME));

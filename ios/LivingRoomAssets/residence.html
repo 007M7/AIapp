@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ed">
+<title>Aimeu · 在家</title>
+<link rel="icon" href="assets/aimeu-appicon-1024.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="home-simplified.css">
+<link rel="stylesheet" href="settings-onboarding.css">
+<link rel="stylesheet" href="room-v2/room.css">
+<link rel="stylesheet" href="scene.css?v=20261220b">
+<link rel="stylesheet" href="house/stage.css?v=20261220b">
+<link rel="stylesheet" href="house/residence.css?v=20261220d">
+</head>
+<body class="ios-preview s6-embed abode">
+<main class="workspace">
+ <div class="phone">
+  <section class="stage s6-stage r14-room" aria-label="我的家" data-set="bay" data-lamp="off" data-character="meu" data-look="meu" data-layout="phone">
+   <div class="room-wide"><div class="room-panorama" id="stage-plane"></div></div>
+   <div class="wall-tools">
+     <button class="wall-item wall-lamp" id="wall-lamp" type="button" aria-label="开灯" aria-pressed="false"></button>
+     <button class="wall-item wall-diary" id="wall-diary" type="button" aria-label="手记"></button>
+   </div>
+   <section id="diary-panel" class="diary-panel" role="dialog" aria-modal="true" aria-labelledby="diary-title" hidden><div class="diary-card"><div class="diary-title"><strong id="diary-title">今天的手记</strong><button type="button" id="diary-close" aria-label="关闭日记">×</button></div><div id="diary-content" class="diary-content"></div></div></section>
+   <section class="figure-status is-collapsed" aria-label="伙伴"><button class="status-avatar" type="button" aria-label="展开状态" aria-expanded="false"><img alt="meu"></button><div class="status-content"><div class="friend-name">meu</div><div class="status-title" hidden><span class="status-dot"></span><span class="pilot-home-status"></span></div><div class="status-bars" hidden><div class="status-row"><span class="status-name">电量</span><span class="status-track battery"><span class="status-fill"></span></span><span class="status-value">--</span></div><div class="status-row"><span class="status-name">能量</span><span class="status-track energy"><span class="status-fill"></span></span><span class="status-value">--</span></div></div></div></section>
+   <button class="space-picker" aria-expanded="false" aria-controls="spaces"><span>客厅</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>
+   <nav class="dock" aria-label="底部导航">
+<button class="dock-item" data-dock="chat" type="button" aria-label="聊天"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v11H10l-4.5 3v-3H4z"/><path d="M8 9.5h8M8 12.5h6"/></svg><span>聊天</span></button>
+<button class="dock-item dock-toggle" type="button" aria-label="展开菜单" aria-expanded="false"><span class="mic-glass"><svg class="meu-mark" viewBox="0 0 82 60" aria-hidden="true"><path d="M1 45C1 27 11 3 29 2c6-.3 10 2.7 14.5 6C48 5.8 52 5 56 5 72 5 81 30 81 45c0 16-20 20-25.7 1C52 62 33 62 29 46 26 65 1 60 1 45Z" fill="currentColor" stroke="none"/><g fill="#3d79b6" stroke="none"><ellipse cx="32" cy="25" rx="5" ry="6.8" transform="rotate(15 32 25)"/><ellipse cx="53" cy="26" rx="5" ry="6.8" transform="rotate(14 53 26)"/></g><g fill="#fff" stroke="none"><circle cx="34" cy="22" r="1.7"/><circle cx="55" cy="23" r="1.7"/></g></svg><svg class="rug-whale-icon" viewBox="4 1 102 68" aria-hidden="true"><path d="M6 39c1-13 11-22 26-23 14-2 24 6 34 15 7 6 14 8 20 3-7-2-10-7-9-13 7 1 12 4 13 9 4-6 10-5 14-4-1 8-6 11-13 10-4 14-15 17-28 12-7-3-15-8-25-9-10-2-21-1-32 0Z" fill="currentColor" stroke="none"/><path d="M6 39c9-2 18-1 26 2 9 4 14 8 24 10-14 3-38 3-50-12Z" fill="#a8d3ec" stroke="none"/><path d="M29 41c3 5 8 8 14 10m-8-11c4 4 9 7 14 8" fill="none" stroke="#fff" stroke-width="1.3" opacity=".8"/><circle cx="24" cy="34" r="2" fill="#80b5d5" stroke="none"/><path d="M42 14c-1-6 1-10 5-11 5-1 7 5 3 8l-5 4M38 15c-4-5-8-5-10-2-1 3 3 5 8 6" fill="currentColor" stroke="none"/></svg></span></button>
+<button class="dock-item" data-dock="settings" type="button" aria-label="设置"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="7"/></svg><span>设置</span></button></nav>
+   <div class="house-note" role="status" hidden></div>
+  </section>
+ </div>
+ <button class="panel-shade" aria-label="收起" hidden tabindex="-1"></button>
+ <section id="spaces" class="spaces" aria-label="场景和光线">
+  <header class="spaces-head"><div class="wordmark" aria-label="Aimeu"><img alt="" src="assets/aimeu-appicon-1024.png"><span>Ai</span><img class="signature" src="assets/aimeu-meu-lettering-tight.png" alt=""></div>
+  <button class="power" type="button" aria-label="减弱动态效果" aria-pressed="false" title="减弱动态效果"></button>
+  <button class="panel-close" aria-label="完成">完成</button></header>
+  <div id="chooser"></div>
+ </section>
+</main>
+<script type="module" src="house/residence.mjs?v=20261220d"></script>
+</body></html>

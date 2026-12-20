@@ -28,6 +28,8 @@
 	<string>用于连接附近的手办，查看状态、调节音量，并安全设置网络。</string>
 	<key>NSMotionUsageDescription</key>
 	<string>用于随手机拿放产生细腻的客厅窗景视差效果。</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>用于根据你所在位置的实时天气同步客厅窗外天气。</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UILaunchScreen</key>

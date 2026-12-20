@@ -53,9 +53,9 @@ struct AimeuFigureChoiceView: View {
 
                         verticalShowcaseCard(
                             metrics: metrics,
-                            imageName: "xiaojing-s4-welcome-hd.png",
+                            imageName: "meu-body-clean.png",
                             title: AimeuL10n.text("暂时没有手办", "Not yet"),
-                            subtitle: AimeuL10n.text("进入客厅", "Enter Living Room"),
+                            subtitle: AimeuL10n.text("先和 meu 聊天", "Chat with meu first"),
                             action: onNoFigure
                         )
                     }
@@ -73,9 +73,9 @@ struct AimeuFigureChoiceView: View {
                         choiceCard(
                             metrics: metrics,
                             isTabletPortrait: isTabletPortrait,
-                            imageName: "xiaojing-s4-welcome-hd.png",
+                            imageName: "meu-body-clean.png",
                             title: AimeuL10n.text("暂时没有手办", "Not yet"),
-                            subtitle: AimeuL10n.text("进入客厅", "Enter Living Room"),
+                            subtitle: AimeuL10n.text("先和 meu 聊天", "Chat with meu first"),
                             action: onNoFigure
                         )
                     }
@@ -181,13 +181,12 @@ struct AimeuFigurePairingView: View {
     let onEnterLivingRoom: () -> Void
 
     @State private var step = 1
-    @State private var demoFound = false
-    @State private var selectedSSID = "Home-WiFi"
+    @State private var wifiSSID = ""
     @State private var wifiPassword = ""
     @State private var statusTip = ""
-    @State private var scanDelayTask: Task<Void, Never>?
-
-    private let fallbackNetworks = ["Home-WiFi", "Study-Net", "iPhone Hotspot"]
+    @State private var wifiSubmitting = false
+    @State private var wifiRequestedSSID = ""
+    @State private var didAutoConnect = false
 
     var body: some View {
         AimeuSetupStageScaffold { metrics in
@@ -239,15 +238,57 @@ struct AimeuFigurePairingView: View {
             if !nearby.connected && !nearby.connecting {
                 nearby.scan()
             }
-            scheduleFallbackScanDiscovery()
+            if wifiSSID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               let current = nearby.status?.ssid, !current.isEmpty {
+                wifiSSID = current
+            }
         }
-        .onDisappear {
-            scanDelayTask?.cancel()
+        .onChange(of: nearby.devices.count) { _ in
+            // Real BLE discovery only: connect to a device the phone actually saw, once.
+            guard !didAutoConnect, !nearby.connected, !nearby.connecting,
+                  let first = nearby.devices.first else { return }
+            didAutoConnect = true
+            nearby.connect(first)
+        }
+        .onChange(of: wifiReceiptKey) { _ in
+            advanceIfWifiReady()
+        }
+        .onChange(of: nearby.working) { working in
+            guard !working, wifiSubmitting, !wifiConfirmed else { return }
+            wifiSubmitting = false
+            statusTip = nearby.message.isEmpty
+                ? AimeuL10n.text("未收到设备联网回执，请检查网络后重试", "No network receipt from the device — check the network and retry")
+                : nearby.message
+        }
+        .task {
+            await AuthSessionStore.shared.loadDevices()
         }
     }
 
     private var hasDiscoveredFigure: Bool {
-        nearby.connected || !nearby.devices.isEmpty || demoFound
+        nearby.connected || !nearby.devices.isEmpty
+    }
+
+    /// Changes whenever the device reports a different Wi-Fi receipt, so SwiftUI re-evaluates.
+    private var wifiReceiptKey: String {
+        let s = nearby.status
+        return "\(s?.wifi ?? false)|\(s?.ready ?? false)|\(s?.ssid ?? "")|\(wifiRequestedSSID)"
+    }
+
+    private var wifiConfirmed: Bool {
+        guard let s = nearby.status, s.wifi, s.ready else { return false }
+        if wifiRequestedSSID.isEmpty { return true }
+        return s.ssid == wifiRequestedSSID
+    }
+
+    private func advanceIfWifiReady() {
+        guard wifiSubmitting || step == 2 else { return }
+        guard nearby.connected, wifiConfirmed else { return }
+        // Only a real `wifi && ready` status receipt (with the SSID we asked for) advances the flow.
+        wifiSubmitting = false
+        statusTip = ""
+        AimeuHaptics.success()
+        step = 3
     }
 
     private func stepOneView(metrics: AimeuAdaptiveMetrics) -> some View {
@@ -274,14 +315,15 @@ struct AimeuFigurePairingView: View {
                     VStack(spacing: 16 * t) {
                         bleStatusCard(metrics: metrics)
                         Button(AimeuL10n.text("下一步", "Next")) {
-                            if let first = nearby.devices.first, !nearby.connected && !nearby.connecting {
-                                nearby.connect(first)
+                            guard nearby.connected else {
+                                if let first = nearby.devices.first, !nearby.connecting { nearby.connect(first) }
+                                return
                             }
                             statusTip = ""
                             step = 2
                         }
                         .buttonStyle(AimeuGlassButtonStyle(height: metrics.controlHeight, fontSize: 16 * t))
-                        .disabled(!hasDiscoveredFigure)
+                        .disabled(!nearby.connected)
 
                         Button(AimeuL10n.text("进入客厅", "Enter Living Room")) {
                             onEnterLivingRoom()
@@ -319,14 +361,15 @@ struct AimeuFigurePairingView: View {
                 Spacer(minLength: 6)
 
                 Button(AimeuL10n.text("下一步", "Next")) {
-                    if let first = nearby.devices.first, !nearby.connected && !nearby.connecting {
-                        nearby.connect(first)
+                    guard nearby.connected else {
+                        if let first = nearby.devices.first, !nearby.connecting { nearby.connect(first) }
+                        return
                     }
                     statusTip = ""
                     step = 2
                 }
                 .buttonStyle(AimeuGlassButtonStyle(height: metrics.controlHeight, fontSize: 16 * t))
-                .disabled(!hasDiscoveredFigure)
+                .disabled(!nearby.connected)
 
                 Button(AimeuL10n.text("进入客厅", "Enter Living Room")) {
                     onEnterLivingRoom()
@@ -363,10 +406,12 @@ struct AimeuFigurePairingView: View {
     private func bleStatusCard(metrics: AimeuAdaptiveMetrics) -> some View {
         let t = metrics.typeScale
         return Button {
-            if let first = nearby.devices.first, !nearby.connected {
-                nearby.connect(first)
-            } else {
-                demoFound = true
+            // Tap: connect to a really discovered figure, or start a real BLE scan. Never fakes discovery.
+            if nearby.connected { return }
+            if let first = nearby.devices.first {
+                if !nearby.connecting { nearby.connect(first) }
+            } else if !nearby.scanning {
+                nearby.scan()
             }
         } label: {
             HStack {
@@ -375,7 +420,11 @@ struct AimeuFigurePairingView: View {
                     ? nearby.name
                     : (!nearby.devices.isEmpty
                        ? nearby.devices[0].name
-                       : (demoFound ? AimeuL10n.text("小鲸手办", "Xiaojing Figure") : AimeuL10n.text("正在搜寻小鲸…", "Looking for Xiaojing…")))
+                       : (nearby.connecting
+                          ? AimeuL10n.text("正在连接…", "Connecting…")
+                          : (nearby.scanning
+                             ? AimeuL10n.text("正在搜寻小鲸…", "Looking for Xiaojing…")
+                             : AimeuL10n.text("搜索附近的手办", "Search for nearby figure"))))
                 )
                 .font(AimeuTypography.headline(15 * t))
                 .foregroundStyle(AimeuPalette.ink)
@@ -385,7 +434,9 @@ struct AimeuFigurePairingView: View {
                 Text(
                     nearby.connected
                     ? AimeuL10n.text("已连接", "Connected")
-                    : (hasDiscoveredFigure ? AimeuL10n.text("已发现", "Found") : AimeuL10n.text("扫描中", "Scanning"))
+                    : (nearby.connecting
+                       ? AimeuL10n.text("连接中", "Connecting")
+                       : (hasDiscoveredFigure ? AimeuL10n.text("已发现", "Found") : AimeuL10n.text("待搜索", "Tap to scan")))
                 )
                 .font(AimeuTypography.caption(12 * t))
                 .foregroundStyle(hasDiscoveredFigure ? AimeuPalette.mintReady : AimeuPalette.secondaryInk)
@@ -408,15 +459,14 @@ struct AimeuFigurePairingView: View {
             return AnyView(
                 HStack(alignment: .center, spacing: 52) {
                     VStack(alignment: .leading, spacing: 14 * t) {
-                        Text(AimeuL10n.text("选择附近的网络", "Choose a Wi-Fi network"))
+                        Text(AimeuL10n.text("填写家中 Wi-Fi", "Enter your Wi-Fi"))
                             .font(AimeuTypography.title(23 * t))
                             .foregroundStyle(AimeuPalette.ink)
-                        Text(AimeuL10n.text("选好网络后输入密码连接", "Select a network and enter its password"))
+                        Text(AimeuL10n.text("固件暂不支持扫描 Wi-Fi 列表，请手动输入 2.4GHz 网络名称", "The firmware cannot scan Wi-Fi yet — type your 2.4GHz SSID"))
                             .font(AimeuTypography.footnote(14 * t))
                             .foregroundStyle(AimeuPalette.mutedInk)
 
-                        wifiHeaderRow(t: t)
-                        wifiListColumn(t: t)
+                        wifiSSIDSection(t: t)
                     }
                     .frame(maxWidth: .infinity)
 
@@ -427,17 +477,13 @@ struct AimeuFigurePairingView: View {
                                 .autocorrectionDisabled()
                         }
 
-                        if !statusTip.isEmpty || !nearby.message.isEmpty {
-                            Text(!statusTip.isEmpty ? statusTip : nearby.message)
-                                .font(AimeuTypography.footnote(13 * t))
-                                .foregroundStyle(AimeuPalette.danger)
-                        }
+                        wifiFeedbackText(t: t)
 
-                        Button(nearby.working ? AimeuL10n.text("连接中…", "Connecting…") : AimeuL10n.text("连接", "Connect")) {
+                        Button(wifiSubmitting || nearby.working ? AimeuL10n.text("等待设备回执…", "Waiting for device…") : AimeuL10n.text("连接", "Connect")) {
                             submitWifi()
                         }
                         .buttonStyle(AimeuGlassButtonStyle(height: metrics.controlHeight, fontSize: 16 * t))
-                        .disabled(nearby.working)
+                        .disabled(nearby.working || wifiSubmitting)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -453,17 +499,17 @@ struct AimeuFigurePairingView: View {
         return AnyView(
             VStack(alignment: .leading, spacing: 14 * t) {
                 VStack(alignment: .center, spacing: 6 * t) {
-                    Text(AimeuL10n.text("选择附近的网络", "Choose a Wi-Fi network"))
+                    Text(AimeuL10n.text("填写家中 Wi-Fi", "Enter your Wi-Fi"))
                         .font(AimeuTypography.title(23 * t))
                         .foregroundStyle(AimeuPalette.ink)
-                    Text(AimeuL10n.text("选好网络后输入密码连接", "Select a network and enter its password"))
+                    Text(AimeuL10n.text("固件暂不支持扫描 Wi-Fi 列表，请手动输入 2.4GHz 网络名称", "The firmware cannot scan Wi-Fi yet — type your 2.4GHz SSID"))
                         .font(AimeuTypography.footnote(14 * t))
                         .foregroundStyle(AimeuPalette.mutedInk)
+                        .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
 
-                wifiHeaderRow(t: t)
-                wifiListColumn(t: t)
+                wifiSSIDSection(t: t)
 
                 AimeuFieldContainer(label: AimeuL10n.text("密码", "Password"), scale: t) {
                     SecureField(AimeuL10n.text("输入网络密码", "Enter Wi-Fi password"), text: $wifiPassword)
@@ -471,72 +517,71 @@ struct AimeuFigurePairingView: View {
                         .autocorrectionDisabled()
                 }
 
-                if !statusTip.isEmpty || !nearby.message.isEmpty {
-                    Text(!statusTip.isEmpty ? statusTip : nearby.message)
-                        .font(AimeuTypography.footnote(13 * t))
-                        .foregroundStyle(AimeuPalette.danger)
-                }
+                wifiFeedbackText(t: t)
 
                 Spacer(minLength: 8)
 
-                Button(nearby.working ? AimeuL10n.text("连接中…", "Connecting…") : AimeuL10n.text("连接", "Connect")) {
+                Button(wifiSubmitting || nearby.working ? AimeuL10n.text("等待设备回执…", "Waiting for device…") : AimeuL10n.text("连接", "Connect")) {
                     submitWifi()
                 }
                 .buttonStyle(AimeuGlassButtonStyle(height: metrics.controlHeight, fontSize: 16 * t))
-                .disabled(nearby.working)
+                .disabled(nearby.working || wifiSubmitting)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         )
     }
 
-    private func wifiHeaderRow(t: CGFloat) -> some View {
-        HStack {
-            Text(AimeuL10n.text("附近网络", "Nearby networks"))
-                .font(AimeuTypography.caption(12.5 * t))
-                .foregroundStyle(AimeuPalette.secondaryInk)
-            Spacer()
-            Button(AimeuL10n.text("重新扫描", "Rescan")) {
-                AimeuHaptics.tap(.light)
-                nearby.scan()
+    private func wifiSSIDSection(t: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 10 * t) {
+            AimeuFieldContainer(label: AimeuL10n.text("Wi-Fi 名称（SSID）", "Wi-Fi name (SSID)"), scale: t) {
+                TextField(AimeuL10n.text("输入 2.4GHz 网络名称", "Enter 2.4GHz network name"), text: $wifiSSID)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .disabled(wifiSubmitting)
             }
-            .font(AimeuTypography.caption(12 * t))
-            .foregroundStyle(AimeuPalette.brandBlue)
-            .padding(.horizontal, 11 * t)
-            .padding(.vertical, 5 * t)
-            .background(Capsule().fill(AimeuPalette.coastalMist))
+            if let current = nearby.status?.ssid, !current.isEmpty {
+                HStack(spacing: 8 * t) {
+                    Image(systemName: (nearby.status?.wifi ?? false) ? "wifi" : "wifi.slash")
+                        .font(.system(size: 12 * t))
+                    Text(
+                        (nearby.status?.wifi ?? false)
+                        ? AimeuL10n.text("设备当前已连：\(current)", "Device is on: \(current)")
+                        : AimeuL10n.text("设备当前记录的网络：\(current)", "Last known network: \(current)")
+                    )
+                    .font(AimeuTypography.caption(12.5 * t))
+                    Spacer()
+                    if wifiSSID != current {
+                        Button(AimeuL10n.text("使用当前网络", "Use current")) {
+                            wifiSSID = current
+                        }
+                        .font(AimeuTypography.caption(12 * t))
+                        .foregroundStyle(AimeuPalette.brandBlue)
+                    }
+                }
+                .foregroundStyle(AimeuPalette.secondaryInk)
+                .padding(.horizontal, 14 * t)
+                .padding(.vertical, 10 * t)
+                .background(RoundedRectangle(cornerRadius: 14 * t, style: .continuous).fill(Color.white.opacity(0.82)))
+                .overlay(RoundedRectangle(cornerRadius: 14 * t, style: .continuous).strokeBorder(AimeuPalette.subtleStroke, lineWidth: 1))
+            }
+            if !nearby.connected {
+                Text(AimeuL10n.text("蓝牙未连接：请先回到上一步连接手办。", "Bluetooth is not connected — go back and connect the figure first."))
+                    .font(AimeuTypography.caption(12.5 * t))
+                    .foregroundStyle(AimeuPalette.danger)
+            }
         }
     }
 
-    private func wifiListColumn(t: CGFloat) -> some View {
-        VStack(spacing: 10 * t) {
-            ForEach(fallbackNetworks, id: \.self) { ssid in
-                let active = selectedSSID == ssid
-                Button {
-                    AimeuHaptics.tap(.light)
-                    selectedSSID = ssid
-                } label: {
-                    HStack {
-                        Text(ssid == "iPhone Hotspot" ? AimeuL10n.text("iPhone 热点", "iPhone Hotspot") : ssid)
-                            .font(AimeuTypography.body(15 * t).weight(active ? .semibold : .medium))
-                            .foregroundStyle(active ? Color(hex: 0x14468C) : AimeuPalette.ink)
-                        Spacer()
-                        Image(systemName: "wifi")
-                            .font(.system(size: 16 * t))
-                            .foregroundStyle(active ? AimeuPalette.brandBlue : AimeuPalette.mutedInk)
-                    }
-                    .padding(.horizontal, 18 * t)
-                    .padding(.vertical, 15 * t)
-                    .background(
-                        RoundedRectangle(cornerRadius: 16 * t, style: .continuous)
-                            .fill(active ? Color(hex: 0xF2F8FF) : Color.white)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16 * t, style: .continuous)
-                            .strokeBorder(active ? AimeuPalette.brandBlue : AimeuPalette.subtleStroke, lineWidth: active ? 1.5 : 1)
-                    )
-                }
-                .buttonStyle(.plain)
-            }
+    @ViewBuilder
+    private func wifiFeedbackText(t: CGFloat) -> some View {
+        if wifiSubmitting {
+            Text(AimeuL10n.text("已发送到设备，等待联网回执…", "Sent to the device — waiting for its network receipt…"))
+                .font(AimeuTypography.footnote(13 * t))
+                .foregroundStyle(AimeuPalette.secondaryInk)
+        } else if !statusTip.isEmpty || !nearby.message.isEmpty {
+            Text(!statusTip.isEmpty ? statusTip : nearby.message)
+                .font(AimeuTypography.footnote(13 * t))
+                .foregroundStyle(AimeuPalette.danger)
         }
     }
 
@@ -546,8 +591,16 @@ struct AimeuFigurePairingView: View {
             ? 176
             : (metrics.formFactor.isPhone ? metrics.scaled(114) : min(max(metrics.size.height * 0.195, 138), 192))
 
-        let content = VStack(spacing: metrics.scaled(18)) {
-            Spacer(minLength: 12)
+        let bleOk = nearby.connected
+        let wifiOk = wifiConfirmed
+        let boundCount = AuthSessionStore.shared.devices.filter {
+            AimeuCharacterRegistry.resolvedCharacterId(for: $0) == AimeuCharacterID.xiaojing
+        }.count
+        let voiceOk = (nearby.status?.ready ?? false) && (nearby.status?.wifi ?? false)
+        let allOk = bleOk && wifiOk
+
+        let content = VStack(spacing: metrics.scaled(16)) {
+            Spacer(minLength: 8)
 
             ZStack(alignment: .bottomTrailing) {
                 AimeuBundleImage(filename: "dock-avatar-2.png", contentMode: .fill)
@@ -556,27 +609,56 @@ struct AimeuFigurePairingView: View {
                     .overlay(Circle().strokeBorder(Color.white, lineWidth: 3))
                     .shadow(color: Color(hex: 0x295A7A).opacity(0.20), radius: 18, x: 0, y: 10)
 
-                Image(systemName: "checkmark")
+                Image(systemName: allOk ? "checkmark" : "ellipsis")
                     .font(.system(size: 14 * t, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: badgeSize * 0.27, height: badgeSize * 0.27)
-                    .background(Circle().fill(Color(hex: 0x34B97C)))
+                    .background(Circle().fill(Color(hex: allOk ? 0x34B97C : 0x7C93B0)))
                     .overlay(Circle().strokeBorder(Color.white, lineWidth: 2.5))
             }
 
-            Text(AimeuL10n.text("小鲸连好啦", "Xiaojing is ready"))
+            Text(allOk
+                 ? AimeuL10n.text("小鲸已联网", "Xiaojing is online")
+                 : AimeuL10n.text("等待设备回执", "Waiting for device receipts"))
                 .font(AimeuTypography.title(23 * t))
                 .foregroundStyle(AimeuPalette.ink)
 
-            Text(AimeuL10n.text("按住小鲸头部就能和她对话", "Hold Xiaojing's head to talk with her"))
+            Text(AimeuL10n.text("以下每一项都来自真实状态回执，绿色表示已确认", "Every item below comes from a real receipt; green means confirmed"))
                 .font(AimeuTypography.footnote(14 * t))
                 .foregroundStyle(AimeuPalette.mutedInk)
                 .multilineTextAlignment(.center)
 
-            Spacer(minLength: 12)
+            VStack(spacing: 8 * t) {
+                receiptRow(t: t, title: AimeuL10n.text("蓝牙连接", "Bluetooth"), ok: bleOk,
+                           detail: bleOk ? nearby.name : (nearby.connecting ? AimeuL10n.text("连接中…", "Connecting…") : AimeuL10n.text("未连接", "Disconnected")))
+                receiptRow(t: t, title: AimeuL10n.text("设备联网", "Wi-Fi"),
+                           ok: wifiOk,
+                           detail: wifiOk
+                           ? "\(nearby.status?.ssid ?? wifiRequestedSSID) · \(AimeuL10n.text("已联网", "online"))"
+                           : (wifiSubmitting ? AimeuL10n.text("等待设备回执…", "Waiting for device…") : AimeuL10n.text("尚未确认", "Not confirmed yet")))
+                receiptRow(t: t, title: AimeuL10n.text("语音服务", "Voice service"), ok: voiceOk,
+                           detail: voiceOk ? AimeuL10n.text("已就绪", "Ready") : AimeuL10n.text("待设备回执", "Pending device receipt"))
+                receiptRow(t: t, title: AimeuL10n.text("账号绑定", "Account binding"), ok: boundCount > 0,
+                           detail: boundCount > 0
+                           ? AimeuL10n.text("已绑定 \(boundCount) 台", "\(boundCount) bound")
+                           : AimeuL10n.text("待服务端 bind 接口就绪", "Server bind API pending"))
+            }
+            .padding(.horizontal, 16 * t)
+            .padding(.vertical, 12 * t)
+            .background(RoundedRectangle(cornerRadius: 18 * t, style: .continuous).fill(Color.white.opacity(0.86)))
+            .overlay(RoundedRectangle(cornerRadius: 18 * t, style: .continuous).strokeBorder(AimeuPalette.subtleStroke, lineWidth: 1))
+
+            if !statusTip.isEmpty || (!nearby.message.isEmpty && !allOk) {
+                Text(!statusTip.isEmpty ? statusTip : nearby.message)
+                    .font(AimeuTypography.footnote(13 * t))
+                    .foregroundStyle(AimeuPalette.danger)
+                    .multilineTextAlignment(.center)
+            }
+
+            Spacer(minLength: 8)
 
             Button(AimeuL10n.text("进入客厅", "Enter Living Room")) {
-                AimeuHaptics.success()
+                if allOk { AimeuHaptics.success() }
                 onEnterLivingRoom()
             }
             .buttonStyle(AimeuGlassButtonStyle(height: metrics.controlHeight, fontSize: 16 * t))
@@ -597,26 +679,41 @@ struct AimeuFigurePairingView: View {
         return AnyView(content)
     }
 
-    private func scheduleFallbackScanDiscovery() {
-        scanDelayTask?.cancel()
-        scanDelayTask = Task {
-            try? await Task.sleep(nanoseconds: 850_000_000)
-            guard !Task.isCancelled else { return }
-            demoFound = true
+    private func receiptRow(t: CGFloat, title: String, ok: Bool, detail: String) -> some View {
+        HStack(spacing: 10 * t) {
+            Image(systemName: ok ? "checkmark.circle.fill" : "circle.dotted")
+                .font(.system(size: 16 * t))
+                .foregroundStyle(ok ? Color(hex: 0x34B97C) : AimeuPalette.mutedInk)
+            VStack(alignment: .leading, spacing: 1 * t) {
+                Text(title)
+                    .font(AimeuTypography.caption(12.5 * t).weight(.semibold))
+                    .foregroundStyle(AimeuPalette.ink)
+                Text(detail)
+                    .font(AimeuTypography.caption(12 * t))
+                    .foregroundStyle(AimeuPalette.mutedInk)
+            }
+            Spacer(minLength: 0)
         }
     }
 
     private func submitWifi() {
-        let targetSsid = selectedSSID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let targetSsid = wifiSSID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !targetSsid.isEmpty else {
-            statusTip = AimeuL10n.text("请先选择一个网络", "Please select a Wi-Fi network")
+            statusTip = AimeuL10n.text("请输入 Wi-Fi 名称（SSID）", "Please enter the Wi-Fi SSID")
+            return
+        }
+        guard nearby.connected else {
+            statusTip = AimeuL10n.text("蓝牙未连接，请返回上一步连接手办", "Bluetooth is not connected — go back and connect the figure")
+            return
+        }
+        guard !wifiPassword.isEmpty else {
+            statusTip = AimeuL10n.text("请输入网络密码", "Please enter the Wi-Fi password")
             return
         }
         statusTip = ""
-        if nearby.connected {
-            nearby.command("wifi", fields: ["s": targetSsid, "p": wifiPassword])
-        }
-        AimeuHaptics.success()
-        step = 3
+        wifiRequestedSSID = targetSsid
+        wifiSubmitting = true
+        // Real BLE `wifi` command; step 3 is entered only after a `wifi && ready` status receipt.
+        nearby.command("wifi", fields: ["s": targetSsid, "p": wifiPassword])
     }
 }

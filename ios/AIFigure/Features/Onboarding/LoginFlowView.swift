@@ -1,10 +1,11 @@
 import SwiftUI
 import CryptoKit
 
-/// Unified Aimeu Onboarding Flow:
+/// Unified Aimeu Onboarding Flow (meu-first):
 /// S1 (Email-only OTP + single consent) -> S2 (Meet meu) -> Profile (Name + 3-wheel Birthday)
-/// -> S3 (Meet Xiaojing + CoreMotion parallax) -> S4 (Figure choice) -> S5 (Minimal 3-step BLE/Wi-Fi pairing).
+/// -> S4 (Figure choice: no figure -> meu living room directly; have figure -> S3 Meet Xiaojing -> S5 Pairing).
 /// Returning users go straight from S1 to S6 Living Room (`AppRootView` routes to `LivingRoomPilotView` once ready).
+/// Xiaojing is only revealed on the have-figure path; users without a figure never see her during onboarding.
 struct LoginFlowView: View {
     @EnvironmentObject private var session: AuthSessionStore
     @EnvironmentObject private var env: AppEnv
@@ -45,20 +46,20 @@ struct LoginFlowView: View {
             case .profile:
                 AimeuProfileSetupView { enteredName, _ in
                     profileUserName = enteredName
-                    withAnimation(.easeInOut(duration: 0.3)) { step = .s3Xiaojing }
-                }
-                .transition(.opacity)
-            case .s3Xiaojing:
-                AimeuMeetXiaojingView(userName: profileUserName.isEmpty ? session.userName : profileUserName) {
                     withAnimation(.easeInOut(duration: 0.3)) { step = .s4Choice }
                 }
                 .transition(.opacity)
             case .s4Choice:
                 AimeuFigureChoiceView(
-                    onBack: { withAnimation(.easeInOut(duration: 0.25)) { step = .s3Xiaojing } },
-                    onHaveFigure: { withAnimation(.easeInOut(duration: 0.25)) { step = .s5Pairing } },
+                    onBack: { withAnimation(.easeInOut(duration: 0.25)) { step = .profile } },
+                    onHaveFigure: { withAnimation(.easeInOut(duration: 0.25)) { step = .s3Xiaojing } },
                     onNoFigure: { completeOnboardingIntoLivingRoom() }
                 )
+                .transition(.opacity)
+            case .s3Xiaojing:
+                AimeuMeetXiaojingView(userName: profileUserName.isEmpty ? session.userName : profileUserName) {
+                    withAnimation(.easeInOut(duration: 0.3)) { step = .s5Pairing }
+                }
                 .transition(.opacity)
             case .s5Pairing:
                 AimeuFigurePairingView(
@@ -73,7 +74,7 @@ struct LoginFlowView: View {
             termsSheetView
         }
         .onAppear {
-            if session.phase == .onboarding && !env.activeWelcomeTour && step == .s1Login {
+            if session.phase == .onboarding && !session.needsConsent && !env.activeWelcomeTour && step == .s1Login {
                 env.beginWelcomeTour()
                 step = .s2Meu
             }
@@ -251,6 +252,9 @@ struct LoginFlowView: View {
             if session.needsConsent {
                 let sha = Self.localConsentSHA()
                 _ = await session.submitConsents(adaptUse: false, evalUse: false, trainUse: false, textSHA: sha)
+                // Re-evaluate: an existing account that only lacked consent must not be sent
+                // through the new-user welcome tour / profile steps again.
+                await session.finishOnboarding()
             }
 
             if session.phase == .onboarding {
