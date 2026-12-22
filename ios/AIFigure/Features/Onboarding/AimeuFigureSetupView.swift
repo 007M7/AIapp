@@ -177,6 +177,7 @@ struct AimeuFigureChoiceView: View {
 
 struct AimeuFigurePairingView: View {
     @ObservedObject var nearby: NearbyDeviceStore
+    @ObservedObject private var session = AuthSessionStore.shared
     let onBackToChoice: () -> Void
     let onEnterLivingRoom: () -> Void
 
@@ -184,6 +185,7 @@ struct AimeuFigurePairingView: View {
     @State private var wifiSSID = ""
     @State private var wifiPassword = ""
     @State private var statusTip = ""
+    @State private var pairingError = ""
     @State private var wifiSubmitting = false
     @State private var wifiRequestedSSID = ""
     @State private var didAutoConnect = false
@@ -260,6 +262,11 @@ struct AimeuFigurePairingView: View {
                 ? AimeuL10n.text("未收到设备联网回执，请检查网络后重试", "No network receipt from the device — check the network and retry")
                 : nearby.message
         }
+        .onChange(of: step) { newStep in
+            if newStep == 3 {
+                Task { await refreshBindingStatus() }
+            }
+        }
         .task {
             await AuthSessionStore.shared.loadDevices()
         }
@@ -291,6 +298,22 @@ struct AimeuFigurePairingView: View {
         step = 3
     }
 
+    private func refreshBindingStatus(requestCode: Bool = false) async {
+        await session.loadDevices()
+        let bound = session.devices.contains {
+            AimeuCharacterRegistry.resolvedCharacterId(for: $0) == AimeuCharacterID.xiaojing
+        }
+        guard !bound else { pairingError = ""; return }
+        if requestCode || session.pairingCode == nil {
+            do {
+                _ = try await session.startPairing()
+                pairingError = ""
+            } catch {
+                pairingError = (error as? AccountAPIError)?.userFacing ?? "获取配对码失败，请重试"
+            }
+        }
+    }
+
     private func stepOneView(metrics: AimeuAdaptiveMetrics) -> some View {
         let t = metrics.typeScale
         let radarCoreSize: CGFloat = metrics.usesSplitEditorial
@@ -320,7 +343,7 @@ struct AimeuFigurePairingView: View {
                                 return
                             }
                             statusTip = ""
-                            step = 2
+                            step = ((nearby.status?.wifi ?? false) && (nearby.status?.ready ?? false)) ? 3 : 2
                         }
                         .buttonStyle(AimeuGlassButtonStyle(height: metrics.controlHeight, fontSize: 16 * t))
                         .disabled(!nearby.connected)
@@ -366,7 +389,7 @@ struct AimeuFigurePairingView: View {
                         return
                     }
                     statusTip = ""
-                    step = 2
+                    step = ((nearby.status?.wifi ?? false) && (nearby.status?.ready ?? false)) ? 3 : 2
                 }
                 .buttonStyle(AimeuGlassButtonStyle(height: metrics.controlHeight, fontSize: 16 * t))
                 .disabled(!nearby.connected)
@@ -593,11 +616,12 @@ struct AimeuFigurePairingView: View {
 
         let bleOk = nearby.connected
         let wifiOk = wifiConfirmed
-        let boundCount = AuthSessionStore.shared.devices.filter {
+        let boundCount = session.devices.filter {
             AimeuCharacterRegistry.resolvedCharacterId(for: $0) == AimeuCharacterID.xiaojing
         }.count
+        let boundOk = boundCount > 0
         let voiceOk = (nearby.status?.ready ?? false) && (nearby.status?.wifi ?? false)
-        let allOk = bleOk && wifiOk
+        let allOk = bleOk && wifiOk && boundOk && voiceOk
 
         let content = VStack(spacing: metrics.scaled(16)) {
             Spacer(minLength: 8)
@@ -618,12 +642,12 @@ struct AimeuFigurePairingView: View {
             }
 
             Text(allOk
-                 ? AimeuL10n.text("小鲸已联网", "Xiaojing is online")
-                 : AimeuL10n.text("等待设备回执", "Waiting for device receipts"))
+                 ? AimeuL10n.text("小鲸已就绪", "Xiaojing is ready")
+                 : AimeuL10n.text("正在确认连接状态", "Checking connection"))
                 .font(AimeuTypography.title(23 * t))
                 .foregroundStyle(AimeuPalette.ink)
 
-            Text(AimeuL10n.text("以下每一项都来自真实状态回执，绿色表示已确认", "Every item below comes from a real receipt; green means confirmed"))
+            Text(AimeuL10n.text("已确认的项目会显示为绿色", "Confirmed steps are shown in green"))
                 .font(AimeuTypography.footnote(14 * t))
                 .foregroundStyle(AimeuPalette.mutedInk)
                 .multilineTextAlignment(.center)
@@ -635,18 +659,26 @@ struct AimeuFigurePairingView: View {
                            ok: wifiOk,
                            detail: wifiOk
                            ? "\(nearby.status?.ssid ?? wifiRequestedSSID) · \(AimeuL10n.text("已联网", "online"))"
-                           : (wifiSubmitting ? AimeuL10n.text("等待设备回执…", "Waiting for device…") : AimeuL10n.text("尚未确认", "Not confirmed yet")))
+                           : (wifiSubmitting ? AimeuL10n.text("连接中…", "Connecting…") : AimeuL10n.text("未连接", "Not connected")))
                 receiptRow(t: t, title: AimeuL10n.text("语音服务", "Voice service"), ok: voiceOk,
-                           detail: voiceOk ? AimeuL10n.text("已就绪", "Ready") : AimeuL10n.text("待设备回执", "Pending device receipt"))
-                receiptRow(t: t, title: AimeuL10n.text("账号绑定", "Account binding"), ok: boundCount > 0,
-                           detail: boundCount > 0
+                           detail: voiceOk ? AimeuL10n.text("已就绪", "Ready") : AimeuL10n.text("连接中", "Pending"))
+                receiptRow(t: t, title: AimeuL10n.text("账号绑定", "Account binding"), ok: boundOk,
+                           detail: boundOk
                            ? AimeuL10n.text("已绑定 \(boundCount) 台", "\(boundCount) bound")
-                           : AimeuL10n.text("待服务端 bind 接口就绪", "Server bind API pending"))
+                           : (session.pairingCode.map { AimeuL10n.text("配对码：\($0.code)", "Pairing code: \($0.code)") }
+                              ?? AimeuL10n.text("同步中", "Syncing")))
             }
             .padding(.horizontal, 16 * t)
             .padding(.vertical, 12 * t)
             .background(RoundedRectangle(cornerRadius: 18 * t, style: .continuous).fill(Color.white.opacity(0.86)))
             .overlay(RoundedRectangle(cornerRadius: 18 * t, style: .continuous).strokeBorder(AimeuPalette.subtleStroke, lineWidth: 1))
+
+            if !boundOk, !pairingError.isEmpty {
+                Text(pairingError)
+                    .font(AimeuTypography.caption(12.5 * t))
+                    .foregroundStyle(AimeuPalette.danger)
+                    .multilineTextAlignment(.center)
+            }
 
             if !statusTip.isEmpty || (!nearby.message.isEmpty && !allOk) {
                 Text(!statusTip.isEmpty ? statusTip : nearby.message)
@@ -656,6 +688,21 @@ struct AimeuFigurePairingView: View {
             }
 
             Spacer(minLength: 8)
+
+            if !allOk {
+                Button(AimeuL10n.text("重试当前步骤", "Retry Current Step")) {
+                    if !bleOk {
+                        step = 1
+                    } else if !wifiOk {
+                        step = 2
+                    } else if !boundOk {
+                        Task { await refreshBindingStatus(requestCode: true) }
+                    } else if !voiceOk {
+                        Task { await nearby.refresh() }
+                    }
+                }
+                .buttonStyle(AimeuSubtleLinkStyle())
+            }
 
             Button(AimeuL10n.text("进入客厅", "Enter Living Room")) {
                 if allOk { AimeuHaptics.success() }

@@ -17,19 +17,25 @@ import CryptoKit
     private var held = false
     private var pressID = UUID()
     private var started = false
+    private var isForeground = true
     private var audioPlayer: AVAudioPlayer?
     private var playingKey = ""
     private var playingState = "idle"
     private var audioRequestID = UUID()
     private var audioPrefetching = false
     private var accountTurns: [[String: Any]]?
+    private var accountTurnsAccountId = ""
     private var accountTurnsCharacterId = ""
     private var accountHistoryCursor: String?
     private var accountHistoryHasOlder = false
+    private var accountHistoryDirection = "backward"
+    private var scopeHash: String {
+        let key = "\(AuthSessionStore.shared.resolvedAccountId)/\(AuthSessionStore.shared.activeCharacterId)/\(device.chatScope)"
+        return SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
     private var audioCacheRoot: URL? {
         guard let root = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else { return nil }
-        let hash = SHA256.hash(data: Data(device.chatScope.utf8)).map { String(format: "%02x", $0) }.joined()
-        let folder = root.appendingPathComponent("ChatAudio", isDirectory: true).appendingPathComponent(hash, isDirectory: true)
+        let folder = root.appendingPathComponent("ChatAudio", isDirectory: true).appendingPathComponent(scopeHash, isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
     }
@@ -40,12 +46,14 @@ import CryptoKit
     private func cacheAudio(_ id: String, _ side: String) async throws -> URL {
         guard let file = audioFile(id, side) else { throw LabClientError(status: nil, message: "语音信息无效") }
         if FileManager.default.fileExists(atPath: file.path) { return file }
+        guard figureActive else { throw LabClientError(status: nil, message: "本机未保存这段原声") }
         let data = try await device.chatAudio(id: id, side: side)
         try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         return file
     }
     private func prefetchAudio() {
-        guard device.connected, !audioPrefetching else { return }
+        guard figureActive, device.connected, !audioPrefetching else { return }
+        let owner = scopeHash
         let candidates = history.cache.turns.flatMap { turn -> [(String, String)] in
             var items: [(String, String)] = []
             if (turn.userAudioBytes ?? 0) > 0 { items.append((turn.id, "user")) }
@@ -55,7 +63,7 @@ import CryptoKit
         guard !candidates.isEmpty else { return }; audioPrefetching = true
         Task {
             defer { audioPrefetching = false }
-            for (id, side) in candidates { guard device.connected else { return }; do { _ = try await cacheAudio(id, side) } catch { return } }
+            for (id, side) in candidates { guard figureActive, owner == scopeHash, device.connected else { return }; do { _ = try await cacheAudio(id, side) } catch { return } }
         }
     }
     private func playAudio(_ id: String, _ side: String) {
@@ -84,7 +92,7 @@ import CryptoKit
     private var pendingText: PendingText?
     private var pendingFile: URL? {
         guard let root = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else { return nil }
-        return root.appendingPathComponent("living-room-pending-text.json")
+        return root.appendingPathComponent("living-room-pending-\(scopeHash).json")
     }
     private func savePending(_ pending: PendingText) -> Bool {
         guard let file = pendingFile, let data = try? JSONEncoder().encode(pending) else { return false }
@@ -104,11 +112,12 @@ import CryptoKit
         environment.objectWillChange.sink { [weak self] _ in self?.scheduleUpdate() }.store(in: &subscriptions)
         AuthSessionStore.shared.$activeCharacterId.dropFirst().sink { [weak self] newValue in
             Task { @MainActor [weak self] in
-                guard let self else { return }
-                if newValue == AimeuCharacterID.xiaojing {
+                guard let self, newValue == AuthSessionStore.shared.activeCharacterId else { return }
+                self.volumeBridge.setForeground(self.isForeground && self.figureActive)
+                if self.isForeground && self.figureActive {
                     self.device.resume(); self.nearby.resume(); self.history.start(self.device)
                 } else {
-                    // Switching away from the figure theme: drop BLE/device channels entirely.
+                    // Browsing an archive does not activate the hardware.
                     self.history.stop(); self.device.pause(); self.nearby.close()
                 }
                 self.accountTurns = nil
@@ -121,7 +130,8 @@ import CryptoKit
         }.store(in: &subscriptions)
         microphone.$ready.compactMap { $0 }.sink { [weak self] data in
             guard let self else { return }
-            self.device.sendVoice(data); self.microphone.ready = nil
+            if self.figureActive { self.device.sendVoice(data) }
+            self.microphone.ready = nil
         }.store(in: &subscriptions)
         nearby.$gateway.compactMap { $0 }.sink { [weak self] code in
             guard let self, !self.device.connecting,
@@ -130,26 +140,31 @@ import CryptoKit
         }.store(in: &subscriptions)
     }
 
-    /// true only when the active character is the Xiaojing figure theme. meu (brand companion)
-    /// has no hardware: the controller must not resume BLE, poll a device or request Bluetooth.
-    private var figureActive: Bool { AuthSessionStore.shared.activeCharacterId == AimeuCharacterID.xiaojing }
+    /// A read-only Xiaojing archive may fetch diary pages but never starts device channels.
+    private var figureActive: Bool {
+        let session = AuthSessionStore.shared
+        return session.activeCharacterId == AimeuCharacterID.xiaojing && session.hasBoundXiaojingDevice
+    }
 
     func start() {
         guard !started else { return }; started = true
         if let file = pendingFile, let data = try? Data(contentsOf: file) { pendingText = try? JSONDecoder().decode(PendingText.self, from: data) }
-        if figureActive { device.resume(); nearby.resume(); history.start(device) }
-        volumeBridge.configure(device: device, nearby: nearby); volumeBridge.setForeground(true)
+        if isForeground && figureActive { device.resume(); nearby.resume(); history.start(device) }
+        volumeBridge.configure(device: device, nearby: nearby); volumeBridge.setForeground(isForeground && figureActive)
         environment.refreshIfNeeded()
         Task { await refreshAccountHistory() }
     }
 
     func setActive(_ active: Bool) {
-        volumeBridge.setForeground(active)
+        isForeground = active
+        volumeBridge.setForeground(active && figureActive)
         if active {
             if figureActive { device.resume(); nearby.resume(); history.start(device) }
             environment.refreshIfNeeded()
             Task {
-                await AuthSessionStore.shared.refreshUsage()
+                let session = AuthSessionStore.shared
+                if !session.devices.isEmpty { await session.loadDevices(passive: true) }
+                await session.refreshUsage()
                 await refreshAccountHistory()
                 scheduleUpdate()
             }
@@ -164,29 +179,53 @@ import CryptoKit
         webView?.evaluateJavaScript(js, completionHandler: nil)
     }
 
+    private func mapTurnDTO(_ turn: TurnDTO) -> [String: Any] {
+        var dict: [String: Any] = [
+            "turn_id": turn.turnId,
+            "at": turn.at,
+            "user_text": turn.userText,
+            "assistant_text": turn.assistantText,
+            "msg_type": turn.msgType ?? "text",
+            "has_user_audio": turn.hasUserAudioFlag,
+            "has_assistant_audio": turn.hasAssistantAudioFlag,
+        ]
+        if let st = turn.status { dict["status"] = st }
+        if let src = turn.source { dict["source"] = src }
+        if let byok = turn.byok { dict["byok"] = byok }
+        if let cid = turn.characterId { dict["character_id"] = cid }
+        if let replyTo = turn.replyToId, !replyTo.isEmpty { dict["reply_to_id"] = replyTo }
+        if let sticker = turn.stickerId, !sticker.isEmpty { dict["sticker_id"] = sticker }
+        return dict
+    }
+
     private func refreshAccountHistory(older: Bool = false) async {
+        let account = AuthSessionStore.shared.resolvedAccountId
         let active = AuthSessionStore.shared.activeCharacterId
+        let direction = accountHistoryDirection
         if older {
-            guard accountTurnsCharacterId == active,
+            guard accountTurnsAccountId == account,
+                  accountTurnsCharacterId == active,
                   let cursor = accountHistoryCursor, !cursor.isEmpty else { return }
         }
         let requestCursor = older ? accountHistoryCursor : nil
-        guard let page = try? await AuthSessionStore.shared.loadHistory(cursor: requestCursor, limit: 50) else { return }
-        // Active character may have changed while the request was in flight; drop stale results.
-        guard active == AuthSessionStore.shared.activeCharacterId else { return }
-        let mapped = (page.turns ?? []).map { turn -> [String: Any] in
-            var dict: [String: Any] = [
-                "turn_id": turn.turnId,
-                "at": turn.at,
-                "user_text": turn.userText,
-                "assistant_text": turn.assistantText,
-            ]
-            if let src = turn.source { dict["source"] = src }
-            if let byok = turn.byok { dict["byok"] = byok }
-            if let cid = turn.characterId { dict["character_id"] = cid }
-            return dict
+        let page: HistoryPage
+        do {
+            page = try await AuthSessionStore.shared.loadHistory(cursor: requestCursor, limit: 50, direction: direction)
+        } catch let AccountAPIError.http(status, code) where status == 400 && code == "bad_cursor" {
+            guard account == AuthSessionStore.shared.resolvedAccountId,
+                  active == AuthSessionStore.shared.activeCharacterId else { return }
+            accountHistoryCursor = nil
+            accountHistoryHasOlder = false
+            publish()
+            return
+        } catch {
+            return
         }
-        if older, let existing = accountTurns, accountTurnsCharacterId == active {
+        // Account or character may have changed while the request was in flight; drop stale results.
+        guard account == AuthSessionStore.shared.resolvedAccountId,
+              active == AuthSessionStore.shared.activeCharacterId else { return }
+        let mapped = (page.turns ?? []).map(mapTurnDTO)
+        if older, let existing = accountTurns, accountTurnsAccountId == account, accountTurnsCharacterId == active {
             var seen = Set(existing.compactMap { $0["turn_id"] as? String })
             let olderUnique = mapped.filter { item in
                 guard let tid = item["turn_id"] as? String else { return false }
@@ -198,6 +237,7 @@ import CryptoKit
         } else {
             accountTurns = mapped
         }
+        accountTurnsAccountId = account
         accountTurnsCharacterId = active
         let next = (page.nextCursor ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         accountHistoryCursor = next.isEmpty ? nil : next
@@ -207,20 +247,17 @@ import CryptoKit
 
     private func scheduleUpdate() { DispatchQueue.main.async { [weak self] in self?.publish() } }
 
-    /// Battery is shown ONLY from a fresh device telemetry receipt (or a server device record that
-    /// explicitly carries battery_pct). Otherwise it stays "--" — no fabricated percentage.
+    /// The live channel can still point to the previous figure after a selection change.
+    private func batteryReading(for figure: DeviceDTO) -> Double? {
+        let live = figureActive && device.connected && device.status?.telemetryFresh == true
+        return figure.batteryReading(liveDeviceID: live ? device.status?.deviceId : nil,
+                                     livePercent: live ? device.status?.telemetry?.batteryPercent : nil)
+    }
+
     private var batteryText: String {
-        if device.connected, device.status?.telemetryFresh == true,
-           let pct = device.status?.telemetry?.batteryPercent, pct.isFinite {
-            return "\(Int(pct.rounded()))%"
-        }
-        let session = AuthSessionStore.shared
-        let active = session.activeCharacterId
-        if let bound = session.devices.first(where: { AimeuCharacterRegistry.resolvedCharacterId(for: $0) == active }),
-           bound.online == true, let pct = bound.batteryPct, pct.isFinite {
-            return "\(Int(pct.rounded()))%"
-        }
-        return "--"
+        guard let selected = AuthSessionStore.shared.activeFigure,
+              let pct = batteryReading(for: selected) else { return "--" }
+        return "\(Int(pct.rounded()))%"
     }
 
     /// Device list for settings: only account receipts (`GET /devices`) plus real live state.
@@ -229,21 +266,26 @@ import CryptoKit
         let currentSsid = nearby.status?.ssid ?? ""
         return session.devices.map { d in
             let isCurrent = nearby.connected && d.name == nearby.name
+                && !session.devices.contains(where: { $0.deviceId != d.deviceId && $0.name == d.name })
             let cloudOnline = device.connected && device.status?.deviceId == d.deviceId
+            let liveFw = (isCurrent ? nearby.status?.firmware : nil)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let cloudFw = d.firmware?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let fwOpt: String? = (liveFw?.isEmpty == false ? liveFw : (cloudFw?.isEmpty == false ? cloudFw : nil))
+            let fwValue: Any = fwOpt.map { $0 as Any } ?? NSNull()
+            let readyOpt: Bool? = isCurrent ? nearby.status?.ready : d.serviceReady
+            let readyValue: Any = readyOpt.map { $0 as Any } ?? NSNull()
             var dict: [String: Any] = [
                 "id": d.deviceId,
-                "name": d.name ?? AimeuCharacterRegistry.displayName(AimeuCharacterRegistry.resolvedCharacterId(for: d) ?? AimeuCharacterRegistry.defaultCharacterId),
+                "name": session.displayName(for: d),
                 "characterId": AimeuCharacterRegistry.resolvedCharacterId(for: d) ?? "",
-                "online": cloudOnline || (nearby.connected && isCurrent),
+                "online": cloudOnline || isCurrent,
+                "reportedOnline": d.online == true,
                 "wifiSsid": isCurrent ? currentSsid : "",
                 "batteryText": "--",
-                "firmware": isCurrent ? (nearby.status?.firmware ?? "") : "",
-                "serviceReady": isCurrent ? (nearby.status?.ready ?? false) : (d.serviceReady == true),
+                "firmware": fwValue,
+                "serviceReady": readyValue,
             ]
-            if isCurrent, device.connected, device.status?.telemetryFresh == true,
-               let pct = device.status?.telemetry?.batteryPercent, pct.isFinite {
-                dict["battery_pct"] = pct
-            } else if let pct = d.batteryPct, pct.isFinite, d.online == true {
+            if let pct = batteryReading(for: d) {
                 dict["battery_pct"] = pct
             }
             return dict
@@ -252,6 +294,7 @@ import CryptoKit
 
     private func pairingPayload() -> [String: Any] {
         let found: [[String: Any]] = nearby.devices.map { ["id": $0.id.uuidString, "name": $0.name, "rssi": $0.rssi] }
+        let code = AuthSessionStore.shared.pairingCode
         return [
             "bleConnected": nearby.connected,
             "connecting": nearby.connecting,
@@ -263,6 +306,8 @@ import CryptoKit
             "wifiReady": (nearby.status?.wifi ?? false) && (nearby.status?.ready ?? false),
             "serviceReady": nearby.status?.ready ?? false,
             "firmware": nearby.status?.firmware ?? "",
+            "pairingCode": code?.code ?? "",
+            "pairingExpiresAt": code?.expiresAt ?? 0,
             "message": nearby.message,
         ]
     }
@@ -273,11 +318,11 @@ import CryptoKit
         let session = AuthSessionStore.shared
         let active = session.activeCharacterId
         let rows: Any
-        if let accountTurns, accountTurnsCharacterId == active {
+        if let accountTurns, accountTurnsAccountId == session.resolvedAccountId, accountTurnsCharacterId == active {
             rows = accountTurns
         } else {
             // Local cache turns are scoped to the BLE figure chat only; never show them for meu.
-            if active == AimeuCharacterID.xiaojing {
+            if figureActive {
                 let encoder = JSONEncoder()
                 guard let turns = try? encoder.encode(history.cache.turns),
                       let decoded = try? JSONSerialization.jsonObject(with: turns) else { return }
@@ -286,7 +331,7 @@ import CryptoKit
                 rows = []
             }
         }
-        if let pending = pendingText, history.cache.turns.contains(where: { turn in
+        if figureActive, let pending = pendingText, history.cache.turns.contains(where: { turn in
             PendingTextReceipt.matches(turn, text: pending.text, created: pending.created,
                 operationID: pending.operationID,
                 currentOperationID: device.operation?.kind == "text" ? device.operation?.id : nil)
@@ -295,7 +340,18 @@ import CryptoKit
         }
 
         let byokActive = AimeuBYOKKeychain.shared.isEnabled
-        var usageDict: [String: Any] = ["byok_active": byokActive]
+        var publicConfig: [String: Any] = ["has_key": AimeuBYOKKeychain.shared.eligibleKey() != nil]
+        if AimeuProviderPolicy.customRouting {
+            let byokCfg = AimeuBYOKKeychain.shared.readConfig()
+            publicConfig["base_url"] = byokCfg.baseUrl
+            publicConfig["api_format"] = byokCfg.apiFormat
+            publicConfig["models"] = byokCfg.models
+            publicConfig["active_model"] = byokCfg.activeModel
+        }
+        var usageDict: [String: Any] = [
+            "byok_active": byokActive,
+            "byok_config": publicConfig,
+        ]
         if byokActive {
             usageDict["left_ratio"] = 1.0
             usageDict["grade"] = "byok"
@@ -310,7 +366,7 @@ import CryptoKit
         // Real connection only: BLE link or cloud device channel. A bound device in account
         // history does NOT mean the phone is connected to it. meu (no figure) never reports a
         // figure connection or voice capability.
-        let figureActiveNow = active == AimeuCharacterID.xiaojing
+        let figureActiveNow = figureActive
         let isOnline = figureActiveNow && (device.connected || nearby.connected)
         let message = figureActiveNow
             ? (!microphone.message.isEmpty ? microphone.message : (!device.message.isEmpty ? device.message : nearby.message))
@@ -322,15 +378,21 @@ import CryptoKit
             "figureActive": figureActiveNow,
             "batteryText": batteryText,
             "characterId": active,
+            "activeFigureId": session.activeFigureId ?? "",
             "unlockedCharacters": session.unlockedCharacters,
             "characterNames": AimeuCharacterRegistry.displayNames,
             "readOnly": session.isActiveCharacterReadOnly,
             "accountId": session.resolvedAccountId,
             "herName": session.herName,
             "userName": session.userName.isEmpty ? AimeuL10n.text("朋友", "Friend") : session.userName,
+            "email": AimeuLocalPreferences.savedEmail,
             "birth": AimeuLocalPreferences.birthDate,
+            "devicesLoading": !session.devicesLoaded,
             "usage": usageDict,
             "settings": ["web_search": AimeuLocalPreferences.webSearchEnabled],
+            "chatCapabilities": ["deleteScope": "app_phone"],
+            "stickersVersion": session.stickersVersion ?? "",
+            "stickers": session.stickers.map(\.webValue),
             "environment": [
                 "weather": environment.weather,
                 "source": environment.source,
@@ -346,15 +408,25 @@ import CryptoKit
             "thinking": figureActiveNow && (device.status?.telemetry?.state == "WAIT" || device.sending) && (history.cache.turns.last?.assistantText.isEmpty ?? true),
             "audioKey": playingKey,
             "audioState": playingState,
-            "pendingUncertain": device.operation?.status == "unknown" || (!device.message.isEmpty && !device.sending),
+            "pendingUncertain": figureActiveNow && (device.operation?.status == "unknown" || (!device.message.isEmpty && !device.sending)),
             "turns": rows,
-            "hasOlder": (accountTurns != nil && accountTurnsCharacterId == active) ? accountHistoryHasOlder : history.cache.hasOlder,
-            "historyNote": history.note,
-            "pendingText": pendingText?.text ?? "",
+            "hasOlder": (accountTurns != nil && accountTurnsAccountId == session.resolvedAccountId && accountTurnsCharacterId == active) ? accountHistoryHasOlder : (figureActiveNow && history.cache.hasOlder),
+            "historyNote": figureActiveNow ? history.note : "",
+            "pendingText": figureActiveNow ? (pendingText?.text ?? "") : "",
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
               let json = String(data: data, encoding: .utf8) else { return }
         webView?.evaluateJavaScript("window.receivePilotState && window.receivePilotState(\(json))", completionHandler: nil)
+    }
+
+    private func pushActionResult(fn: String, reqId: String?, action: String, ok: Bool, error: String? = nil, extra: [String: Any] = [:]) {
+        var dict: [String: Any] = ["action": action, "ok": ok]
+        if let reqId, !reqId.isEmpty { dict["reqId"] = reqId }
+        if let error, !error.isEmpty { dict["error"] = error }
+        for (k, v) in extra { dict[k] = v }
+        guard let data = try? JSONSerialization.data(withJSONObject: dict),
+              let json = String(data: data, encoding: .utf8) else { return }
+        webView?.evaluateJavaScript("window.\(fn) && window.\(fn)(\(json))", completionHandler: nil)
     }
 
     func receive(_ message: [String: Any]) {
@@ -369,8 +441,22 @@ import CryptoKit
                 showDevice = true
             }
         case "wifi-connect":
+            let reqId = message["reqId"] as? String
             if let ssid = message["ssid"] as? String, !ssid.isEmpty,
                let password = message["password"] as? String, nearby.connected {
+                // C05: refuse to send Wi-Fi credentials when BLE peer conflicts with the selected bound figure.
+                if let targetId = (message["deviceId"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   !targetId.isEmpty,
+                   let selected = AuthSessionStore.shared.devices.first(where: { $0.deviceId == targetId }) {
+                    let expectedName = (selected.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    let peerName = nearby.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !expectedName.isEmpty, !peerName.isEmpty,
+                       peerName != expectedName,
+                       AuthSessionStore.shared.devices.contains(where: { $0.deviceId != targetId && ($0.name ?? "") == peerName }) {
+                        pushActionResult(fn: "receiveSettingsActionResult", reqId: reqId, action: "wifi-connect", ok: false, error: "当前蓝牙连接的手办与所选设备不一致，请重新连接对应手办")
+                        return
+                    }
+                }
                 nearby.command("wifi", fields: ["s": ssid, "p": password])
             }
         case "ble-scan":
@@ -381,29 +467,99 @@ import CryptoKit
                 nearby.connect(found)
             }
         case "refresh-devices":
+            let passive = message["passive"] as? Bool == true
             Task {
-                await AuthSessionStore.shared.loadDevices()
+                await AuthSessionStore.shared.loadDevices(passive: passive)
                 publish()
+            }
+        case "start-pairing":
+            let reqId = message["reqId"] as? String
+            let owner = AuthSessionStore.shared.resolvedAccountId
+            Task {
+                do {
+                    let res = try await AuthSessionStore.shared.startPairing()
+                    guard owner == AuthSessionStore.shared.resolvedAccountId else { return }
+                    publish()
+                    pushActionResult(fn: "receiveSettingsActionResult", reqId: reqId, action: "start-pairing", ok: true, extra: [
+                        "code": res.code,
+                        "expiresAt": res.expiresAt,
+                    ])
+                } catch {
+                    guard owner == AuthSessionStore.shared.resolvedAccountId else { return }
+                    let errMsg = (error as? AccountAPIError)?.userFacing ?? "获取配对码失败，请重试"
+                    pushActionResult(fn: "receiveSettingsActionResult", reqId: reqId, action: "start-pairing", ok: false, error: errMsg)
+                }
+            }
+        case "refresh-stickers":
+            Task {
+                await AuthSessionStore.shared.loadStickers()
+                publish()
+            }
+        case "select-figure":
+            if let deviceId = (message["deviceId"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !deviceId.isEmpty {
+                AuthSessionStore.shared.setActiveFigure(deviceId)
+                publish()
+            }
+        case "device-unbind":
+            let reqId = message["reqId"] as? String
+            guard let deviceId = (message["deviceId"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !deviceId.isEmpty else {
+                pushActionResult(fn: "receiveSettingsActionResult", reqId: reqId, action: "device-unbind", ok: false, error: "缺少设备标识")
+                return
+            }
+            let owner = AuthSessionStore.shared.resolvedAccountId
+            Task {
+                guard owner == AuthSessionStore.shared.resolvedAccountId else { return }
+                let res = await AimeuSessionBridge.shared.unbindDevice(deviceId)
+                guard owner == AuthSessionStore.shared.resolvedAccountId else { return }
+                if res.ok && !figureActive {
+                    history.stop(); device.pause(); nearby.close()
+                }
+                publish()
+                pushActionResult(fn: "receiveSettingsActionResult", reqId: reqId, action: "device-unbind", ok: res.ok, error: res.error)
             }
         case "settings-patch":
+            let reqId = message["reqId"] as? String
             let uName = message["user_name"] as? String
             let hName = message["her_name"] as? String
+            let cid = message["character_id"] as? String
+            let did = message["device_id"] as? String
             let webSearch = message["web_search"] as? Bool
             Task {
+                var ok = true
+                var errMsg: String?
                 if uName != nil || hName != nil {
-                    await AimeuSessionBridge.shared.patchProfile(userName: uName, herName: hName)
+                    let res = await AimeuSessionBridge.shared.patchProfile(userName: uName, herName: hName, characterId: cid, deviceId: did)
+                    if !res.ok { ok = false; errMsg = res.error }
                 }
                 if let webSearch {
-                    await AimeuSessionBridge.shared.patchWebSearch(webSearch)
+                    let res = await AimeuSessionBridge.shared.patchWebSearch(webSearch)
+                    if !res.ok { ok = false; errMsg = errMsg ?? res.error }
                 }
                 publish()
+                pushActionResult(fn: "receiveSettingsActionResult", reqId: reqId, action: "settings-patch", ok: ok, error: errMsg)
             }
         case "byok-save":
-            if let key = message["key"] as? String {
-                Task {
-                    _ = await AimeuSessionBridge.shared.validateAndSaveBYOK(key)
-                    publish()
-                }
+            let account = AuthSessionStore.shared.resolvedAccountId
+            let reqId = message["reqId"] as? String
+            let key = (message["key"] as? String) ?? ""
+            let baseUrl = AimeuProviderPolicy.customRouting ? message["base_url"] as? String : nil
+            let apiFormat = AimeuProviderPolicy.customRouting ? message["api_format"] as? String : nil
+            let models = AimeuProviderPolicy.customRouting ? message["models"] as? [String] : nil
+            let activeModel = AimeuProviderPolicy.customRouting ? message["active_model"] as? String : nil
+            Task {
+                guard account == AuthSessionStore.shared.resolvedAccountId else { return }
+                let res = await AimeuSessionBridge.shared.validateAndSaveBYOK(
+                    key,
+                    baseUrl: baseUrl,
+                    apiFormat: apiFormat,
+                    models: models,
+                    activeModel: activeModel
+                )
+                guard account == AuthSessionStore.shared.resolvedAccountId else { return }
+                publish()
+                pushActionResult(fn: "receiveSettingsActionResult", reqId: reqId, action: "byok-save", ok: res.ok, error: res.error)
             }
         case "byok-disable":
             AimeuSessionBridge.shared.disableBYOK()
@@ -421,22 +577,96 @@ import CryptoKit
                 }
                 await refreshAccountHistory(older: true)
             }
-        case "history-delete":
-            let cid = (message["character_id"] as? String) ?? AuthSessionStore.shared.activeCharacterId
+        case "diary-day", "diary-read":
+            let session = AuthSessionStore.shared
+            let account = session.resolvedAccountId
+            let active = session.activeCharacterId
+            guard let reqId = message["reqId"] as? String, !reqId.isEmpty,
+                  message["accountId"] as? String == account,
+                  message["characterId"] as? String == active else { return }
+            let day = message["day"] as? String
+            let revision = message["revision"] as? Int
             Task {
-                await AimeuSessionBridge.shared.deleteAllHistory(characterId: cid)
-                if cid == AuthSessionStore.shared.activeCharacterId {
-                    accountTurns = []
-                    accountHistoryCursor = nil
-                    accountHistoryHasOlder = false
+                var extra: [String: Any] = ["accountId": account, "characterId": active]
+                do {
+                    if type == "diary-read" {
+                        guard let day, let revision else { return }
+                        try await session.markRoleDiaryRead(account: account, character: active, day: day, revision: revision)
+                        extra["day"] = day
+                        extra["revision"] = revision
+                    } else {
+                        let entry = try await session.roleDiary(account: account, character: active, day: day)
+                        extra["diaryDay"] = entry.webValue
+                    }
+                    guard session.resolvedAccountId == account, session.activeCharacterId == active else { return }
+                    pushActionResult(fn: "receiveDiaryResult", reqId: reqId, action: type, ok: true, extra: extra)
+                } catch {
+                    let errText = (error as? AccountAPIError)?.userFacing ?? "角色日记暂不可用，请稍后重试"
+                    if let code = (error as? AccountAPIError)?.code, !code.isEmpty { extra["code"] = code }
+                    guard session.resolvedAccountId == account, session.activeCharacterId == active else { return }
+                    pushActionResult(fn: "receiveDiaryResult", reqId: reqId, action: type, ok: false, error: errText, extra: extra)
+                }
+            }
+        case "history-search":
+            let reqId = message["reqId"] as? String
+            let query = message["query"] as? String
+            let day = message["day"] as? String
+            let from = (message["from"] as? NSNumber)?.doubleValue
+            let to = (message["to"] as? NSNumber)?.doubleValue
+            let direction = (message["direction"] as? String) ?? "backward"
+            let cursor = message["cursor"] as? String
+            let limit = (message["limit"] as? Int) ?? 50
+            let account = AuthSessionStore.shared.resolvedAccountId
+            let active = AuthSessionStore.shared.activeCharacterId
+            Task {
+                do {
+                    let page = try await AuthSessionStore.shared.searchHistory(
+                        query: query,
+                        day: day,
+                        from: from,
+                        to: to,
+                        direction: direction,
+                        cursor: cursor,
+                        limit: limit
+                    )
+                    guard account == AuthSessionStore.shared.resolvedAccountId,
+                          active == AuthSessionStore.shared.activeCharacterId else { return }
+                    let turns: [[String: Any]] = (page.turns ?? []).map(mapTurnDTO)
+                    pushActionResult(fn: "receiveHistorySearchResult", reqId: reqId, action: "history-search", ok: true, extra: [
+                        "accountId": account,
+                        "characterId": active,
+                        "turns": turns,
+                        "nextCursor": page.nextCursor ?? "",
+                    ])
+                } catch {
+                    guard account == AuthSessionStore.shared.resolvedAccountId,
+                          active == AuthSessionStore.shared.activeCharacterId else { return }
+                    let errMsg = (error as? AccountAPIError)?.userFacing ?? "搜索失败，请重试"
+                    var extra: [String: Any] = [
+                        "accountId": account,
+                        "characterId": active,
+                    ]
+                    if let code = (error as? AccountAPIError)?.code, !code.isEmpty { extra["code"] = code }
+                    pushActionResult(fn: "receiveHistorySearchResult", reqId: reqId, action: "history-search", ok: false, error: errMsg, extra: extra)
+                }
+            }
+        case "history-delete":
+            let reqId = message["reqId"] as? String
+            let account = AuthSessionStore.shared.resolvedAccountId
+            let cid = (message["character_id"] as? String) ?? AuthSessionStore.shared.activeCharacterId
+            let scope = (message["scope"] as? String) ?? "app_phone"
+            let from = (message["from"] as? NSNumber)?.doubleValue
+            let to = (message["to"] as? NSNumber)?.doubleValue
+            Task {
+                // C01: never clear local history optimistically; wait for terminal job receipt & re-read.
+                let res = await AimeuSessionBridge.shared.deleteAllHistory(characterId: cid, scope: scope, from: from, to: to)
+                var extra: [String: Any] = ["accountId": account, "characterId": cid]
+                if let jobId = res.jobId { extra["jobId"] = jobId }
+                if res.ok, account == AuthSessionStore.shared.resolvedAccountId, cid == AuthSessionStore.shared.activeCharacterId {
+                    await refreshAccountHistory()
                 }
                 publish()
-            }
-        case "confirm-code":
-            Task { await AimeuSessionBridge.shared.sendResetCode() }
-        case "reset-relationship":
-            if let code = message["code"] as? String {
-                Task { await AimeuSessionBridge.shared.resetRelationship(code: code) }
+                pushActionResult(fn: "receiveHistoryDeleteResult", reqId: reqId, action: "history-delete", ok: res.ok, error: res.error, extra: extra)
             }
         case "logout", "switch-account":
             Task { await AuthSessionStore.shared.signOut() }
@@ -445,24 +675,80 @@ import CryptoKit
         case "dismiss-pending":
             clearPending(); publish()
         case "text", "talk":
-            guard let text = (message["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
+            let rawText = ((message["text"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let stickerId = ((message["sticker_id"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let replyToId = ((message["reply_to_id"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !rawText.isEmpty || !stickerId.isEmpty else { return }
+            let text = rawText
+            let account = AuthSessionStore.shared.resolvedAccountId
+            let idem = (message["idem"] as? String) ?? UUID().uuidString.lowercased()
             if AuthSessionStore.shared.isActiveCharacterReadOnly {
                 webView?.evaluateJavaScript("window.pilotTextReadOnly && window.pilotTextReadOnly()", completionHandler: nil)
+                pushActionResult(fn: "receiveChatSendResult", reqId: idem, action: "talk", ok: false, error: "手办已解绑，历史仅只读", extra: [
+                    "idem": idem, "accountId": account, "characterId": AuthSessionStore.shared.activeCharacterId, "code": "figure_unbound", "retryable": false,
+                ])
                 return
             }
-            let idem = (message["idem"] as? String) ?? UUID().uuidString.lowercased()
-            let providerKey = AimeuBYOKKeychain.shared.activeProviderKey()
+            guard (message["account_id"] as? String ?? account) == account,
+                  (message["character_id"] as? String ?? AuthSessionStore.shared.activeCharacterId) == AuthSessionStore.shared.activeCharacterId else { return }
             // Explicit character_id on every conversation turn — never rely on a server default.
             let characterId = AuthSessionStore.shared.activeCharacterId
             Task {
                 do {
-                    _ = try await AuthSessionStore.shared.talk(text: text, idem: idem, characterId: characterId, providerKey: providerKey)
-                    guard characterId == AuthSessionStore.shared.activeCharacterId else { return }
+                    guard account == AuthSessionStore.shared.resolvedAccountId,
+                          characterId == AuthSessionStore.shared.activeCharacterId else { return }
+                    let providerKey = AimeuBYOKKeychain.shared.activeProviderKey()
+                    let byokCfg = AimeuProviderPolicy.customRouting && providerKey != nil ? AimeuBYOKKeychain.shared.readConfig() : nil
+                    let reply = try await AuthSessionStore.shared.talk(text: text, idem: idem, characterId: characterId,
+                        providerKey: providerKey,
+                        baseUrl: (byokCfg?.baseUrl.isEmpty == false) ? byokCfg?.baseUrl : nil,
+                        apiFormat: (byokCfg?.apiFormat.isEmpty == false) ? byokCfg?.apiFormat : nil,
+                        model: (byokCfg?.activeModel.isEmpty == false) ? byokCfg?.activeModel : nil,
+                        replyToId: replyToId.isEmpty ? nil : replyToId,
+                        stickerId: stickerId.isEmpty ? nil : stickerId
+                    )
+                    guard account == AuthSessionStore.shared.resolvedAccountId,
+                          characterId == AuthSessionStore.shared.activeCharacterId else { return }
                     webView?.evaluateJavaScript("window.pilotTextAccepted && window.pilotTextAccepted()", completionHandler: nil)
+                    var extra: [String: Any] = [
+                        "idem": idem,
+                        "accountId": account,
+                        "characterId": characterId,
+                        "turnId": reply.turnId,
+                        "replyText": reply.replyText,
+                    ]
+                    if let at = reply.at { extra["at"] = at }
+                    if let byok = reply.byok { extra["byok"] = byok }
+                    pushActionResult(fn: "receiveChatSendResult", reqId: idem, action: "talk", ok: true, extra: extra)
                     await refreshAccountHistory()
                 } catch {
-                    guard characterId == AuthSessionStore.shared.activeCharacterId else { return }
+                    guard account == AuthSessionStore.shared.resolvedAccountId,
+                          characterId == AuthSessionStore.shared.activeCharacterId else { return }
                     webView?.evaluateJavaScript("window.pilotTextUnavailable && window.pilotTextUnavailable()", completionHandler: nil)
+                    var extra: [String: Any] = [
+                        "idem": idem,
+                        "accountId": account,
+                        "characterId": characterId,
+                        "retryable": false,
+                    ]
+                    var errText = "发送失败，请稍后重试"
+                    if let apiErr = error as? AccountAPIError {
+                        errText = apiErr.userFacing
+                        if case let .http(status, code) = apiErr {
+                            extra["httpStatus"] = status
+                            if let code { extra["code"] = code }
+                            extra["retryable"] = (status == 503 || status == 504 || code == "talk_in_progress" || code == "talk_unavailable")
+                            if code == "figure_unbound" {
+                                await AuthSessionStore.shared.loadDevices()
+                                publish()
+                                webView?.evaluateJavaScript("window.pilotTextReadOnly && window.pilotTextReadOnly()", completionHandler: nil)
+                            }
+                        } else if case .network = apiErr {
+                            extra["retryable"] = true
+                            extra["code"] = "network"
+                        }
+                    }
+                    pushActionResult(fn: "receiveChatSendResult", reqId: idem, action: "talk", ok: false, error: errText, extra: extra)
                 }
             }
         default: break

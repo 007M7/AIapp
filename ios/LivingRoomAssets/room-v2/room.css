@@ -1,5 +1,5 @@
 @import url('./shelf.css?v=4');
-@import url('./diary-cards.css?v=spread1');
+@import url('./diary-cards.css?v=spread2');
 /* Transform the scenery and physical targets together. Keep screen-space UI still. */
 .stage.s6-stage.r14-room{perspective:none;overflow:clip;background:#e8d2bb}
 .r14-room .room-wide{position:absolute;inset:0;z-index:2;pointer-events:none}

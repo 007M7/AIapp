@@ -1,170 +1,244 @@
+import {createProfileAvatar} from './profile-avatar.mjs';
+import {accountGauge, batteryGauge, paintCompanionStatus, selectedFigure} from './core/companion-status.mjs';
+
 const COPY = {
   zh: {
     backRoom: '返回客厅',
-    backSettings: '返回设置',
+    backSettings: '返回',
     settings: '设置',
-    profileTitle: '个人与小鲸资料',
+    accountTitle: '账号',
+    characterNameTitle: '角色称呼',
     lblUserName: '我的称呼',
-    lblHerName: '小鲸昵称',
-    lblEmail: '绑定邮箱',
+    lblHerName: '角色称呼',
+    lblEmail: '登录邮箱',
     lblBirth: '生日',
     badName: '请输入 1–10 个字符',
     save: '保存',
+    saving: '保存中…',
     saved: '已保存',
+    timeoutErr: '请求超时，请重试',
+    saveFailed: '保存失败，请重试',
     gFigure: '我的手办',
-    connectTitle: '连接小鲸',
-    connectSub: '按头配对 · 选择网络',
-    addFigure: '+ 添加新手办',
+    syncingDevices: '同步中…',
+    connectTitle: '连接手办',
+    addFigure: '添加新手办',
+    setCurrentFigure: '设为当前手办',
+    currentTag: '当前',
+    figuresCount: (n) => `${n} 台`,
+    figuresListTitle: '我的手办',
     disconnected: '未连接',
     connected: '已连接',
     batteryShort: '电量',
-    gChat: '对话设置',
+    gChat: '对话与额度',
     webSearch: '联网搜索',
-    gQuota: '对话额度与 API Key',
+    quotaLabel: '今日额度',
     quotaLeft: (p) => `今日剩余 ${p}%`,
     demoPreviewNote: '浏览器预览 · 以下为演示数据（非真实设备/接口回执）',
     demoSuffix: '（演示）',
-    usingByok: '正在使用你的 Key',
-    gAccount: '账号',
-    resetRel: '重新认识小鲸',
+    usingByok: '自有 Key',
     switchAccount: '切换账号',
     switchAccTitle: '切换账号',
-    addOtherAccount: '+ 登录其他账号',
+    addOtherAccount: '登录其他账号',
     logout: '退出登录',
-    loggedOutTip: '已退出当前内测会话',
-    pairTitle: '连接小鲸',
-    pair1Title: '按一下小鲸的头部',
-    pair1Sub: '听到提示音后点下一步',
-    bleScanning: '正在搜寻小鲸…',
-    bleScanningPill: '扫描中',
-    bleFound: '已找到小鲸 · Aimeu',
+    loggedOutTip: '已退出当前会话',
+    pairTitle: '连接手办',
+    pair1Title: '按一下手办头部',
+    pair1Sub: '听到提示音后继续',
+    searchFigure: '搜索附近手办',
+    bleScanning: '正在搜索…',
+    bleScanningPill: '搜索中',
+    bleFound: '已发现手办',
     bleFoundPill: '已发现',
+    bleConnectedPill: '已连接',
+    bleSkipNet: '跳过配网',
     next: '下一步',
-    pair2Title: '选择附近的网络',
-    pair2Sub: '选好网络后输入密码连接',
-    wifiScanLabel: '附近网络',
-    wifiScanning: '正在扫描附近网络…',
-    wifiRescan: '重新扫描',
-    wifiHotspot: 'iPhone 热点',
+    pair2Title: '连接网络',
+    pair2Sub: '仅支持 2.4 GHz Wi-Fi 或个人热点',
     wifiPassLabel: '密码',
-    wifiPassPh: '输入网络密码',
-    badWifiPass: '请输入网络密码',
+    wifiPassPh: '输入密码',
+    ssidPh: '输入网络名称',
+    badWifiSsid: '请输入网络名称',
+    badWifiPass: '请输入密码',
     connectBtn: '连接',
-    pair3Title: '小鲸连好啦',
-    pair3Sub: '按住小鲸头部就能和她对话',
+    pair3Title: '连接完成',
+    pairPendingTitle: '连接中',
+    pairRetry: '重试',
     done: '完成',
-    deviceTitle: '手办与网络管理',
-    deviceConn: '连接状态',
-    deviceWifi: '当前网络',
-    deviceBattery: '手办电量',
-    deviceFw: '固件版本',
-    switchWifi: '切换 Wi-Fi / 个人热点',
-    unbind: '解除绑定手办',
-    unbindConfirm: '确认解绑',
-    byokTitle: '对话额度与 API Key',
-    byokBarLabel: '今日平台可用额度',
-    byokActiveLabel: '已启用自有 API Key（不扣平台额度）',
-    byokToggle: '使用自有 API Key（BYOK）',
+    deviceTitle: '手办详情',
+    deviceConn: '状态',
+    deviceWifi: '网络',
+    deviceBattery: '电量',
+    deviceFw: '固件',
+    switchWifi: '切换网络',
+    unbind: '解除绑定',
+    unbindDialogTitle: (name) => `解除绑定「${name}」？`,
+    unbindLastBody: '解绑后将回到 meu，过往对话仍可查看。',
+    unbindKeepBody: '解绑后将断开与当前账号的连接。',
+    unbindCancel: '取消',
+    unbindConfirm: '解除绑定',
+    unbinding: '解绑中…',
+    unbindFailed: '解绑失败，请重试',
+    byokTitle: '对话与额度',
+    byokActiveLabel: '已启用',
+    byokModeTitle: '当前对话模式',
+    byokPlatformMode: '平台额度',
+    byokToggle: '自有 API Key',
+    byokBaseUrlLabel: 'Base URL',
+    byokBaseUrlPh: 'https://api.example.com/v1',
+    byokFormatLabel: 'API 格式',
     byokKeyLabel: 'API Key',
-    byokKeyPh: '输入以 sk- 开头的密钥',
-    badKey: 'API Key 格式不正确（需以 sk- 开头）',
-    byokSave: '保存并启用',
+    byokKeyPh: '输入 sk- 开头的密钥',
+    byokKeySavedPh: '已保存，留空沿用',
+    byokShowKey: '显示 API Key',
+    byokHideKey: '隐藏 API Key',
+    byokModelsLabel: '模型列表',
+    byokAddModel: '添加模型',
+    byokModelPh: '输入模型 ID，如 gpt-4o',
+    byokAddConfirm: '添加',
+    byokModelsEmpty: '当前没有配置模型，添加模型后可在聊天中使用。',
+    byokRemoveModel: '移除模型',
+    badBaseUrl: 'Base URL 需以 http:// 或 https:// 开头',
+    badKey: '请检查 DeepSeek Key 是否完整',
+    byokSave: '验证并启用',
+    byokChecking: '验证中…',
     byokUsePlatform: '改用平台额度',
-    byokSaved: '已切换为使用你的 Key',
-    resetTitle: '重新认识小鲸',
-    sendCode: '发送邮箱验证码',
-    codeSent: '验证码已发送（预览码 123456）',
-    codeSentNative: '验证码已发送，请查收邮箱',
-    codePh: '输入 6 位验证码',
-    badCode: '请输入 6 位有效验证码',
-    confirmReset: '确认清记忆',
-    resetDone: '已提交重新认识任务，记忆将重置',
+    byokFailed: '配置验证失败，请检查后重试',
     yourKeyTag: '自有 Key',
     connectedIdle: '已连接 · 待机中',
+    notSet: '未设置',
   },
   en: {
     backRoom: 'Back to living room',
-    backSettings: 'Back to settings',
+    backSettings: 'Back',
     settings: 'Settings',
-    profileTitle: 'Profile & Companion',
+    accountTitle: 'Account',
+    characterNameTitle: 'Companion Name',
     lblUserName: 'Your Name',
     lblHerName: 'Companion Name',
     lblEmail: 'Email',
     lblBirth: 'Birthday',
     badName: 'Enter 1–10 characters',
     save: 'Save',
+    saving: 'Saving…',
     saved: 'Saved',
+    timeoutErr: 'Timed out. Please retry.',
+    saveFailed: 'Save failed. Please retry.',
     gFigure: 'My Figures',
-    connectTitle: 'Connect Xiaojing',
-    connectSub: 'Press head · Join Wi-Fi',
-    addFigure: '+ Add New Figure',
+    syncingDevices: 'Syncing…',
+    connectTitle: 'Connect Figure',
+    addFigure: 'Add New Figure',
+    setCurrentFigure: 'Set as Current',
+    currentTag: 'Current',
+    figuresCount: (n) => `${n} bound`,
+    figuresListTitle: 'My Figures',
     disconnected: 'Disconnected',
     connected: 'Connected',
     batteryShort: 'Battery',
-    gChat: 'Chat Preferences',
+    gChat: 'Chat & Usage',
     webSearch: 'Web Search',
-    gQuota: 'Usage & API Key',
+    quotaLabel: 'Daily Quota',
     quotaLeft: (p) => `${p}% left today`,
     demoPreviewNote: 'Browser preview · demo data only (not real device/API receipts)',
     demoSuffix: ' · demo',
-    usingByok: 'Using your API Key',
-    gAccount: 'Account',
-    resetRel: 'Reset Relationship',
+    usingByok: 'Your Key',
     switchAccount: 'Switch Account',
     switchAccTitle: 'Switch Account',
-    addOtherAccount: '+ Sign In Another Account',
+    addOtherAccount: 'Sign In Another Account',
     logout: 'Log Out',
-    loggedOutTip: 'Signed out of beta preview session',
-    pairTitle: 'Connect Xiaojing',
-    pair1Title: "Press Xiaojing's head once",
-    pair1Sub: 'Tap Next after the chime',
-    bleScanning: 'Looking for Xiaojing…',
-    bleScanningPill: 'Scanning',
-    bleFound: 'Found Xiaojing · Aimeu',
-    bleFoundPill: 'Ready',
+    loggedOutTip: 'Signed out',
+    pairTitle: 'Connect Figure',
+    pair1Title: "Press the figure's head",
+    pair1Sub: 'Continue after the chime',
+    searchFigure: 'Find Nearby Figure',
+    bleScanning: 'Searching…',
+    bleScanningPill: 'Searching',
+    bleFound: 'Figure Found',
+    bleFoundPill: 'Found',
+    bleConnectedPill: 'Connected',
+    bleSkipNet: 'Skip Wi-Fi Setup',
     next: 'Next',
-    pair2Title: 'Choose a Wi-Fi network',
-    pair2Sub: 'Select a network and enter its password',
-    wifiScanLabel: 'Nearby networks',
-    wifiScanning: 'Scanning nearby networks…',
-    wifiRescan: 'Rescan',
-    wifiHotspot: 'iPhone Hotspot',
+    pair2Title: 'Connect Wi-Fi',
+    pair2Sub: '2.4 GHz Wi-Fi or personal hotspot only',
     wifiPassLabel: 'Password',
-    wifiPassPh: 'Enter Wi-Fi password',
-    badWifiPass: 'Please enter the Wi-Fi password',
+    wifiPassPh: 'Enter password',
+    ssidPh: 'Network name',
+    badWifiSsid: 'Enter network name',
+    badWifiPass: 'Enter password',
     connectBtn: 'Connect',
-    pair3Title: 'Xiaojing is ready',
-    pair3Sub: "Hold Xiaojing's head to talk with her",
+    pair3Title: 'Connected',
+    pairPendingTitle: 'Connecting',
+    pairRetry: 'Retry',
     done: 'Done',
-    deviceTitle: 'Figure & Wi-Fi',
+    deviceTitle: 'Figure Details',
     deviceConn: 'Status',
-    deviceWifi: 'Wi-Fi Network',
+    deviceWifi: 'Wi-Fi',
     deviceBattery: 'Battery',
     deviceFw: 'Firmware',
-    switchWifi: 'Switch Wi-Fi / Hotspot',
-    unbind: 'Unbind Figure',
-    unbindConfirm: 'Confirm Unbind',
-    byokTitle: 'Usage & API Key',
-    byokBarLabel: 'Daily platform quota remaining',
-    byokActiveLabel: 'Own API Key active (platform quota untouched)',
-    byokToggle: 'Use Own API Key (BYOK)',
+    switchWifi: 'Switch Wi-Fi',
+    unbind: 'Unbind',
+    unbindDialogTitle: (name) => `Unbind "${name}"?`,
+    unbindLastBody: 'The room will return to meu. Past chats stay readable.',
+    unbindKeepBody: 'This figure will be disconnected from your account.',
+    unbindCancel: 'Cancel',
+    unbindConfirm: 'Unbind',
+    unbinding: 'Unbinding…',
+    unbindFailed: 'Unbind failed. Please retry.',
+    byokTitle: 'Chat & Usage',
+    byokActiveLabel: 'Active',
+    byokModeTitle: 'Current Mode',
+    byokPlatformMode: 'Platform',
+    byokToggle: 'Own API Key',
+    byokBaseUrlLabel: 'Base URL',
+    byokBaseUrlPh: 'https://api.example.com/v1',
+    byokFormatLabel: 'API Format',
     byokKeyLabel: 'API Key',
-    byokKeyPh: 'Enter key starting with sk-',
-    badKey: 'API Key must start with sk-',
-    byokSave: 'Save & Enable',
+    byokKeyPh: 'Enter key (sk-…)',
+    byokKeySavedPh: 'Saved on this phone',
+    byokShowKey: 'Show API Key',
+    byokHideKey: 'Hide API Key',
+    byokModelsLabel: 'Models',
+    byokAddModel: 'Add Model',
+    byokModelPh: 'Model ID, e.g. gpt-4o',
+    byokAddConfirm: 'Add',
+    byokModelsEmpty: 'No models configured. Add a model to use in chat.',
+    byokRemoveModel: 'Remove model',
+    badBaseUrl: 'Base URL must start with http:// or https://',
+    badKey: 'Check your DeepSeek key and try again',
+    byokSave: 'Verify and enable',
+    byokChecking: 'Verifying…',
     byokUsePlatform: 'Use Platform Quota',
-    byokSaved: 'Switched to your API Key',
-    resetTitle: 'Reset Relationship',
-    sendCode: 'Send Email Code',
-    codeSent: 'Verification code sent (demo: 123456)',
-    codeSentNative: 'Verification code sent to your email',
-    codePh: '6-digit verification code',
-    badCode: 'Enter a valid 6-digit code',
-    confirmReset: 'Confirm Reset',
-    resetDone: 'Relationship reset queued',
+    byokFailed: 'Verification failed. Please retry.',
     yourKeyTag: 'Your Key',
     connectedIdle: 'Connected',
+    notSet: 'Not set',
   },
+};
+
+// D1. P2 controls remain available in source but cannot be enabled by an account payload.
+const multiProvider = false;
+const deepSeekKey = /^sk-[A-Za-z0-9]{20,100}$/;
+const BYOK_FORMATS = [
+  { value: 'openai-chat', label: 'OpenAI Chat (/v1/chat/completions)' },
+  { value: 'anthropic-messages', label: 'Anthropic Messages (/v1/messages)' },
+  { value: 'openai-responses', label: 'OpenAI Responses (/v1/responses)' },
+  { value: 'gemini', label: 'Google Gemini (/v1beta/models)' },
+];
+
+// Unified stroke icons matching preview/chat-air/icons.mjs.
+const ICONS = {
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15.2 4.2-7.8 7.8 7.8 7.8"/></svg>',
+  chev: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 4.5 5.5 5.5-5.5 5.5"/></svg>',
+  chevDown: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg>',
+  // Friendly rounded meu silhouette for "我的手办 / 连接手办"
+  figure: '<svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 7.05c-2.8-2.35-6.25-1.96-8.44.5C3.85 10.6 2.4 15.24 2.28 19.5c-.15 5.36 6.13 6.7 8.34 1.55.64-.26.72 3.49 4.3 3.49 3.8 0 3.94-3.75 4.55-3.5 2.26 5.12 8.67 3.9 8.2-1.85-.38-4.5-1.6-8.61-4.3-11.65C21.05 5.03 17.72 4.81 15 7.05Z"/><g fill="currentColor" stroke="none"><ellipse cx="11.86" cy="14.5" rx="1.4" ry="2.05"/><ellipse cx="18.25" cy="14.5" rx="1.4" ry="2.05"/></g></svg>',
+  spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c1.25 4.25 4.25 7.25 8.5 8.5-4.25 1.25-7.25 4.25-8.5 8.5-1.25-4.25-4.25-7.25-8.5-8.5 4.25-1.25 7.25-4.25 8.5-8.5Z"/></svg>',
+  sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 6h13a2.5 2.5 0 0 1 2.5 2.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 3v-3H5.5A2.5 2.5 0 0 1 3 15.5v-7A2.5 2.5 0 0 1 5.5 6Z"/><path d="M8.5 11.2h7M8.5 14.2h4.2"/></svg>',
+  eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg>',
+  eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 5.8A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17.2 17.2 0 0 1-3.1 3.9M6.2 7.5A17.8 17.8 0 0 0 2.5 12S6 18.5 12 18.5c1.5 0 2.9-.35 4.1-.95"/><path d="M10.1 10.1a2.8 2.8 0 0 0 3.8 3.8"/><path d="m3.5 3.5 17 17"/></svg>',
+  plus: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>',
+  check: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 10.2 3.7 3.7 7.3-7.4"/></svg>',
+  close: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg>',
 };
 
 function maskEmail(raw) {
@@ -182,6 +256,20 @@ function el(tag, className, text) {
   return node;
 }
 
+function icoCircle(key) {
+  const span = el('span', 'settings-ico-circle');
+  span.setAttribute('aria-hidden', 'true');
+  span.innerHTML = ICONS[key] || '';
+  return span;
+}
+
+function chevron() {
+  const span = el('span', 'settings-chevron');
+  span.setAttribute('aria-hidden', 'true');
+  span.innerHTML = ICONS.chev;
+  return span;
+}
+
 function makeSwitch(checked, labelText, onChange) {
   const wrap = el('label', 'ios-switch');
   const input = document.createElement('input');
@@ -194,6 +282,32 @@ function makeSwitch(checked, labelText, onChange) {
   return wrap;
 }
 
+let reqSeq = 0;
+function nextReqId(prefix) {
+  reqSeq += 1;
+  return `${prefix}-${Date.now()}-${reqSeq}`;
+}
+
+function resolveCharOfFigure(fig) {
+  const cid = String(fig?.characterId || fig?.character_id || '').trim();
+  if (cid === 'meu' || cid === 'xiaojing') return cid;
+  return 'xiaojing';
+}
+
+function sanitizeModelsList(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    const clean = String(item || '').trim();
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
 export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion }) {
   const t = isEn ? COPY.en : COPY.zh;
   const params = new URLSearchParams(location.search);
@@ -203,11 +317,7 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
   };
 
   // Demo/preview values are ONLY for the standalone HTML preview (`nativePilot !== true`).
-  // In the real app every value below must come from a native receipt (params or pilot payload);
-  // unknown values stay unknown and are rendered as "pending receipt", never fabricated.
   const demo = !isNative;
-  // Every numeric value shown only in preview/demo mode carries this suffix so the static
-  // preview can never be mistaken for a real device / API receipt.
   const demoSuffix = demo ? t.demoSuffix : '';
   const rawCharacterId = (params.get('character') || '').trim();
   const initialCharacterId = rawCharacterId === 'xiaojing' ? 'xiaojing' : 'meu';
@@ -218,11 +328,14 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
   const demoUser = demo ? initUserName || (isEn ? 'Friend' : '小明') : initUserName;
   const demoBirth = demo ? (params.get('birth') || '').trim() || '2000-01-01' : (params.get('birth') || '').trim();
   const state = {
+    accountId: demo ? 'preview' : '',
     characterId: initialCharacterId,
+    activeFigureId: null,
     herName: defaultFigureName,
     userName: demoUser,
     email: maskEmail(demoEmail),
     birth: demoBirth,
+    devicesLoading: false,
     accounts: demo
       ? [
           { email: demoEmail, name: demoUser, active: true },
@@ -230,13 +343,13 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
         ]
       : [{ email: demoEmail, name: demoUser, active: true }],
     figures: demo && params.get('connected') === '1'
-      ? [{ id: 'AIFIG-01', name: defaultFigureName, wifiSsid: 'Home-WiFi', batteryText: '92%', firmware: '0.5.20', online: true, demo: true }]
+      ? [{ id: 'AIFIG-01', name: defaultFigureName, characterId: 'xiaojing', wifiSsid: 'Home-WiFi', batteryText: '92%', firmware: '0.5.20', online: true, demo: true }]
       : [],
     webSearch: true,
     usage: demo
-      ? { leftRatio: 0.92, grade: 'full', byokActive: false, byokKey: '' }
-      : { leftRatio: null, grade: null, byokActive: false, byokKey: '' },
-    pairing: { bleConnected: false, deviceName: '', ssid: '', wifiReady: false, accountBound: false, serviceReady: false, firmware: '' },
+      ? { leftRatio: 0.92, grade: 'full', byokActive: false, byokHasKey: false, byokBaseUrl: '', byokFormat: 'openai-chat', byokModels: [], byokActiveModel: '' }
+      : { leftRatio: null, grade: null, byokActive: false, byokHasKey: false, byokBaseUrl: '', byokFormat: 'openai-chat', byokModels: [], byokActiveModel: '' },
+    pairing: { bleConnected: false, scanning: false, found: [], deviceName: '', ssid: '', wifiReady: false, accountBound: false, serviceReady: false, firmware: '', message: '', pendingSsid: '' },
     activeView: 'main',
     pairStep: 1,
     pairMode: 'add',
@@ -244,111 +357,231 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     bleFound: false,
   };
 
-  const quotaKnown = () => typeof state.usage.leftRatio === 'number' && Number.isFinite(state.usage.leftRatio);
-  const quotaPct = () => (quotaKnown() ? Math.max(0, Math.min(100, Math.round(state.usage.leftRatio * 100))) : null);
+  const pending = new Map();
+  function waitForReceipt(action, reqId, onResult, timeoutMs = 25000) {
+    const timer = setTimeout(() => {
+      if (!pending.has(reqId)) return;
+      pending.delete(reqId);
+      onResult({ ok: false, action, reqId, error: t.timeoutErr, timeout: true });
+    }, timeoutMs);
+    pending.set(reqId, { action, timer, onResult });
+  }
+  function clearAllPending() {
+    for (const entry of pending.values()) clearTimeout(entry.timer);
+    pending.clear();
+  }
+
+  window.receiveSettingsActionResult = (res) => {
+    if (!res || typeof res !== 'object') return;
+    const reqId = String(res.reqId || '');
+    const entry = reqId ? pending.get(reqId) : null;
+    if (!entry || (res.action && res.action !== entry.action)) return;
+    clearTimeout(entry.timer);
+    pending.delete(reqId);
+    entry.onResult(res);
+  };
+
+  const quotaPct = () => {
+    const reading = accountGauge(state.usage);
+    return reading.isKnown ? reading.widthPct : null;
+  };
   const quotaText = () => {
     if (state.usage.byokActive) return t.yourKeyTag;
     const p = quotaPct();
-    if (p === null) return isEn ? 'Pending receipt' : '待接口回执';
+    if (p === null) return '--';
     const pctText = state.usage.grade === 'blocked' ? '0%' : `${p}%`;
     return demo ? `${pctText}${demoSuffix}` : pctText;
   };
-  const batteryTextOf = (fig) => {
-    if (!fig) return '--';
-    const raw = String(fig.batteryText || '').trim();
-    if (/^\d+(\.\d+)?%$/.test(raw)) return raw;
-    if (typeof fig.battery_pct === 'number' && Number.isFinite(fig.battery_pct)) return `${Math.round(fig.battery_pct)}%`;
-    return isEn ? '-- (pending device receipt)' : '--（待设备回执）';
+  const batteryTextOf = fig => batteryGauge(fig).text;
+  const figureState = fig => fig?.online ? t.connected : fig?.reportedOnline ? (isEn ? 'Online' : '在线') : t.disconnected;
+  const figureSummary = fig => {
+    const battery = batteryGauge(fig);
+    return figureState(fig) + (battery.isKnown ? ' · ' + battery.text + (fig.demo ? demoSuffix : '') : '');
   };
-  const batteryPctOf = (fig) => {
-    const txt = batteryTextOf(fig);
-    const m = /^(\d+(?:\.\d+)?)%$/.exec(txt);
-    return m ? `${m[1]}%` : '0%';
+  const findFigure = (id) => state.figures.find((f) => f.id === id) || null;
+  const activeFigure = () => selectedFigure(state.figures, state.activeFigureId);
+  const isAnyConnected = () => state.figures.some((f) => f.online || f.reportedOnline);
+  const countSameCharFigures = (fig) => {
+    const cid = resolveCharOfFigure(fig);
+    return state.figures.filter((f) => resolveCharOfFigure(f) === cid).length;
+  };
+  // When multiple figures are bound and the active companion is a figure, show that figure's own nickname.
+  const activeDisplayName = () => {
+    if (state.characterId === 'xiaojing') {
+      const fig = activeFigure();
+      if (fig?.name) return fig.name;
+    }
+    return state.herName;
   };
 
-  const isMeu = () => state.characterId !== 'xiaojing';
-  const profileTitleText = () => (isMeu() ? (isEn ? 'Profile & Companion' : '个人与伙伴资料') : t.profileTitle);
-  const partnerNameLabel = () => (isMeu() ? (isEn ? 'Companion Name' : '伙伴昵称') : t.lblHerName);
-  const resetTitleText = () => (isMeu() ? (isEn ? 'Reset meu Memory' : '重新认识 meu') : t.resetRel);
-  const connectTitleText = () => (isMeu() ? (isEn ? 'Add or Connect Figure' : '添加或连接手办') : t.connectTitle);
-  const profileAvatarSrc = () => (isMeu() ? 'assets/aimeu-icon-1024.png' : 'assets/dock-avatar.png');
-  const codeSentText = () => (isNative ? t.codeSentNative : t.codeSent);
-  const activeFigure = () => state.figures[0] || null;
-  const isAnyConnected = () => state.figures.some((f) => f.online);
-  const findFigure = (id) => state.figures.find((f) => f.id === id) || null;
+  const assetBase = new URL('./', import.meta.url).href;
+  const assetUrl = (rel) => new URL(rel, assetBase).href;
+
+  function companionFace(charId, sizeCls = 'sm', onlineState = null) {
+    const isMeu = charId === 'meu';
+    const wrap = el('span', `settings-face ${sizeCls} ${isMeu ? 'is-meu' : 'is-figure'}`);
+    wrap.setAttribute('aria-hidden', 'true');
+    const clip = el('span', 'settings-face-clip');
+    const img = document.createElement('img');
+    img.src = assetUrl(isMeu ? 'meu/room/000.webp' : 'media/express/000.webp');
+    img.alt = '';
+    clip.append(img);
+    wrap.append(clip);
+    if (onlineState !== null) {
+      wrap.append(el('span', `settings-face-dot${onlineState ? ' is-on' : ''}`));
+    }
+    return wrap;
+  }
 
   const settingsPage = el('section', 'pilot-settings');
   settingsPage.hidden = true;
   settingsPage.setAttribute('aria-label', t.settings);
 
   const topHeader = el('div', 'pilot-settings-top');
-  const backBtn = el('button', 'pilot-settings-back', '‹');
+  const backBtn = el('button', 'pilot-settings-back');
   backBtn.type = 'button';
+  backBtn.innerHTML = ICONS.back;
   backBtn.setAttribute('aria-label', t.backRoom);
   topHeader.append(backBtn, el('strong', '', t.settings), el('span'));
 
   const scrollBody = el('div', 'settings-scroll');
   const subOverlay = el('section', 'settings-subpage');
   subOverlay.hidden = true;
-  settingsPage.append(topHeader, scrollBody, subOverlay);
+  const dialogLayer = el('div', 'settings-dialog-layer');
+  dialogLayer.hidden = true;
+  settingsPage.append(topHeader, scrollBody, subOverlay, dialogLayer);
   stage.append(settingsPage);
+  const portrait = createProfileAvatar({stage, settingsPage, isEn});
+  const portraitAccount = () => demo ? 'preview:' + Math.max(0, state.accounts.findIndex(a => a.active)) : state.accountId;
+  portrait.selectAccount(portraitAccount());
+
+  function closeDialog() {
+    portrait.close();
+    dialogLayer.hidden = true;
+    dialogLayer.replaceChildren();
+  }
+
+  function openUnbindDialog(fig, onRemoved) {
+    dialogLayer.replaceChildren();
+    const dim = el('div', 'settings-dialog-dim');
+    const alert = el('div', 'settings-alert');
+    alert.setAttribute('role', 'alertdialog');
+    alert.setAttribute('aria-modal', 'true');
+    const titleId = 'unbind-dialog-title';
+    const title = el('h2', '', t.unbindDialogTitle(fig.name));
+    title.id = titleId;
+    alert.setAttribute('aria-labelledby', titleId);
+
+    const isLastOfChar = countSameCharFigures(fig) <= 1;
+    const desc = el('p', '', isLastOfChar ? t.unbindLastBody : t.unbindKeepBody);
+    const status = el('p', 'settings-status err');
+    status.setAttribute('role', 'status');
+    status.hidden = true;
+
+    const choices = el('div', 'settings-dialog-choices');
+    const cancelBtn = el('button', '', t.unbindCancel);
+    cancelBtn.type = 'button';
+    const confirmBtn = el('button', 'danger', t.unbindConfirm);
+    confirmBtn.type = 'button';
+
+    let inFlight = false;
+    cancelBtn.addEventListener('click', () => { if (!inFlight) closeDialog(); });
+    dim.addEventListener('click', () => { if (!inFlight) closeDialog(); });
+    confirmBtn.addEventListener('click', () => {
+      if (inFlight) return;
+      if (!isNative) {
+        state.figures = state.figures.filter((f) => f.id !== fig.id);
+        closeDialog();
+        syncLivingRoom();
+        onRemoved?.();
+        return;
+      }
+      inFlight = true;
+      status.hidden = true;
+      confirmBtn.disabled = true;
+      cancelBtn.disabled = true;
+      confirmBtn.textContent = t.unbinding;
+      const reqId = nextReqId('unbind');
+      waitForReceipt('device-unbind', reqId, (res) => {
+        inFlight = false;
+        confirmBtn.disabled = false;
+        cancelBtn.disabled = false;
+        confirmBtn.textContent = t.unbindConfirm;
+        if (res.ok) {
+          closeDialog();
+          syncLivingRoom();
+          onRemoved?.();
+        } else {
+          status.hidden = false;
+          status.textContent = res.error || t.unbindFailed;
+        }
+      });
+      nativeSend('device-unbind', { reqId, deviceId: fig.id });
+    });
+
+    choices.append(cancelBtn, confirmBtn);
+    alert.append(title, desc, status, choices);
+    dialogLayer.append(dim, alert);
+    dialogLayer.hidden = false;
+    cancelBtn.focus();
+  }
 
   function syncLivingRoom() {
+    portrait.selectAccount(portraitAccount());
     const first = activeFigure();
     const online = isAnyConnected();
     const statusEl = document.querySelector('.figure-status');
     const homeStatus = document.querySelector('.pilot-home-status');
-    const batFill = document.querySelector('.status-track.battery .status-fill');
-    const batVal = batFill?.parentElement?.nextElementSibling;
-    const engFill = document.querySelector('.status-track.energy .status-fill');
-    const engVal = engFill?.parentElement?.nextElementSibling;
     if (!isNative && statusEl && homeStatus) {
       statusEl.classList.toggle('is-connected', online);
       homeStatus.textContent = online ? t.connectedIdle : t.disconnected;
-      if (batFill && batVal) {
-        const batText = online ? batteryTextOf(first) : '--';
-        batFill.style.width = online ? batteryPctOf(first) : '0%';
-        batVal.textContent = batText;
-      }
     }
-    if (engFill && engVal) {
-      if (state.usage.byokActive) {
-        engFill.style.width = '100%';
-        engVal.textContent = t.yourKeyTag;
-        engFill.dataset.grade = 'byok';
-      } else if (quotaKnown()) {
-        const pct = quotaPct();
-        engFill.style.width = `${pct}%`;
-        engVal.textContent = state.usage.grade === 'blocked' ? '0%' : `${pct}%`;
-        engFill.dataset.grade = state.usage.grade || 'full';
-      } else {
-        engFill.style.width = '0%';
-        engVal.textContent = isEn ? 'Pending receipt' : '待接口回执';
-        engFill.dataset.grade = 'unknown';
-      }
-    }
+    paintCompanionStatus(statusEl, first, state.usage, isEn, t.yourKeyTag, state.herName);
     const chatStrong = document.querySelector('.chat-person strong');
-    if (chatStrong && !isNative) chatStrong.textContent = state.herName;
+    if (chatStrong && !isNative) chatStrong.textContent = activeDisplayName();
     const liveBadge = settingsPage.querySelector('.live-device-state');
-    if (liveBadge) liveBadge.textContent = online ? t.connected : t.disconnected;
+    if (liveBadge && state.figures.length <= 1) {
+      liveBadge.textContent = figureSummary(first);
+    }
   }
+
+  // Opening the panel requests a fresh list, without negotiating a BLE connection.
+  let lastRefresh = -Infinity;
+  function refreshBoundDevices() {
+    if (isNative && state.figures.length && performance.now() - lastRefresh >= 15000) {
+      lastRefresh = performance.now();
+      nativeSend('refresh-devices', { passive: true });
+    }
+  }
+  stage.querySelector('.status-avatar')?.addEventListener('click', e => {
+    if (e.currentTarget.getAttribute('aria-expanded') === 'true') refreshBoundDevices();
+  });
 
   let bleTimer = null;
   let wifiTimer = null;
 
   function makeSubHeader(titleText, onBack) {
     const bar = el('div', 'sub-top');
-    const btn = el('button', 'pilot-settings-back', '‹');
+    const btn = el('button', 'pilot-settings-back');
     btn.type = 'button';
+    btn.innerHTML = ICONS.back;
     btn.setAttribute('aria-label', t.backSettings);
     btn.addEventListener('click', onBack);
     bar.append(btn, el('strong', '', titleText), el('span'));
     return bar;
   }
 
+  function makeSubContainer() {
+    const scroll = el('div', 'settings-scroll');
+    const inner = el('div', 'settings-inner');
+    scroll.append(inner);
+    return { scroll, inner };
+  }
+
   function closeSubPage() {
     clearTimeout(bleTimer);
     clearTimeout(wifiTimer);
+    closeDialog();
     state.activeView = 'main';
     state.editingFigureId = null;
     subOverlay.hidden = true;
@@ -356,14 +589,23 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     renderMain();
   }
 
-  function openProfileSub() {
-    state.activeView = 'profile';
+  // Top Account Interactive Card -> converges user name, email, birthday, switch account, logout.
+  function openAccountSub() {
+    state.activeView = 'account';
     subOverlay.hidden = false;
     subOverlay.replaceChildren();
-    subOverlay.append(makeSubHeader(profileTitleText(), closeSubPage));
+    subOverlay.append(makeSubHeader(t.accountTitle, closeSubPage));
 
-    const body = el('div', 'settings-scroll');
-    const card = el('div', 'settings-card settings-form-card');
+    const { scroll, inner } = makeSubContainer();
+    const hero = el('div', 'settings-sub-hero');
+    const initial = (state.userName || state.email || 'U').trim().slice(0, 1).toUpperCase();
+    hero.append(
+      portrait.avatarButton(initial, true),
+      el('strong', '', state.userName || t.notSet),
+      el('small', '', state.email || '--'),
+    );
+
+    const card = el('div', 'settings-card');
 
     const uWrap = el('label', 'settings-field');
     uWrap.append(el('span', 'settings-field-lbl', t.lblUserName));
@@ -373,49 +615,221 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     uInp.value = state.userName;
     uWrap.append(uInp);
 
-    const hWrap = el('label', 'settings-field');
-    hWrap.append(el('span', 'settings-field-lbl', partnerNameLabel()));
-    const hInp = document.createElement('input');
-    hInp.type = 'text';
-    hInp.maxLength = 10;
-    hInp.value = state.herName;
-    hWrap.append(hInp);
-
     const emailRow = el('div', 'settings-row static');
-    emailRow.append(el('span', 'settings-row-title', t.lblEmail), el('span', 'settings-row-val', state.email));
+    emailRow.append(el('span', 'settings-row-title', t.lblEmail), el('span', 'settings-row-val', state.email || '--'));
 
     const birthRow = el('div', 'settings-row static');
-    birthRow.append(el('span', 'settings-row-title', t.lblBirth), el('span', 'settings-row-val', state.birth));
+    birthRow.append(el('span', 'settings-row-title', t.lblBirth), el('span', 'settings-row-val', state.birth || '--'));
 
-    card.append(uWrap, hWrap, emailRow, birthRow);
-    body.append(card);
+    card.append(uWrap, emailRow, birthRow);
 
     const statusMsg = el('p', 'settings-status');
     statusMsg.setAttribute('role', 'status');
+    statusMsg.hidden = true;
+
     const saveBtn = el('button', 'btn-glass-ios', t.save);
     saveBtn.type = 'button';
+    let saving = false;
     saveBtn.addEventListener('click', () => {
+      if (saving) return;
       const nu = uInp.value.trim();
-      const nh = hInp.value.trim();
-      if (!nu || nu.length > 10 || !nh || nh.length > 10) {
-        statusMsg.classList.add('err');
+      if (!nu || nu.length > 10) {
+        statusMsg.hidden = false;
+        statusMsg.className = 'settings-status err';
         statusMsg.textContent = t.badName;
         return;
       }
-      state.userName = nu;
-      state.herName = nh;
-      if (state.figures[0]) state.figures[0].name = nh;
-      nativeSend('settings-patch', { user_name: nu, her_name: nh });
-      syncLivingRoom();
-      statusMsg.classList.remove('err');
-      statusMsg.textContent = t.saved;
-      setTimeout(() => {
-        if (state.activeView === 'profile') closeSubPage();
-      }, 280);
+      if (!isNative) {
+        state.userName = nu;
+        syncLivingRoom();
+        statusMsg.hidden = false;
+        statusMsg.className = 'settings-status';
+        statusMsg.textContent = t.saved;
+        setTimeout(() => { if (state.activeView === 'account') closeSubPage(); }, 260);
+        return;
+      }
+      saving = true;
+      uInp.disabled = true;
+      saveBtn.disabled = true;
+      saveBtn.textContent = t.saving;
+      statusMsg.hidden = true;
+      const reqId = nextReqId('profile');
+      waitForReceipt('settings-patch', reqId, (res) => {
+        saving = false;
+        uInp.disabled = false;
+        saveBtn.disabled = false;
+        saveBtn.textContent = t.save;
+        if (res.ok) {
+          state.userName = nu;
+          syncLivingRoom();
+          statusMsg.hidden = false;
+          statusMsg.className = 'settings-status';
+          statusMsg.textContent = t.saved;
+          setTimeout(() => { if (state.activeView === 'account') closeSubPage(); }, 260);
+        } else {
+          statusMsg.hidden = false;
+          statusMsg.className = 'settings-status err';
+          statusMsg.textContent = res.error || t.saveFailed;
+        }
+      });
+      nativeSend('settings-patch', { reqId, user_name: nu });
     });
-    body.append(statusMsg, saveBtn);
-    subOverlay.append(body);
-    uInp.focus();
+
+    const accActions = el('div', 'settings-card');
+    const switchRow = el('button', 'settings-row');
+    switchRow.type = 'button';
+    switchRow.append(el('span', 'settings-row-title', t.switchAccount), chevron());
+    switchRow.addEventListener('click', openSwitchAccountSub);
+
+    const logoutRow = el('button', 'settings-row danger');
+    logoutRow.type = 'button';
+    logoutRow.append(el('span', 'settings-row-title', t.logout));
+    logoutRow.addEventListener('click', () => {
+      nativeSend('logout');
+      if (window.parent && window.parent !== window) {
+        closeAll();
+        window.parent.postMessage({ type: 'aimeu-auth', action: 'logout' }, '*');
+      } else {
+        statusMsg.hidden = false;
+        statusMsg.className = 'settings-status info center';
+        statusMsg.textContent = t.loggedOutTip;
+      }
+    });
+    accActions.append(switchRow, logoutRow);
+
+    inner.append(hero, card, statusMsg, saveBtn, accActions);
+    subOverlay.append(scroll);
+  }
+
+  // Independent nickname editor — supports per-figure renaming when `target.deviceId` is provided.
+  function openCharacterNameSub(target = null) {
+    const isFigTarget = Boolean(target?.deviceId);
+    const targetDeviceId = isFigTarget ? target.deviceId : (state.characterId === 'xiaojing' ? (activeFigure()?.id || null) : null);
+    const targetChar = target?.characterId || state.characterId;
+    const initialVal = target?.currentName || activeDisplayName();
+    const backFn = isFigTarget ? () => openDeviceSub(target.deviceId) : closeSubPage;
+
+    state.activeView = 'characterName';
+    subOverlay.hidden = false;
+    subOverlay.replaceChildren();
+    subOverlay.append(makeSubHeader(t.characterNameTitle, backFn));
+
+    const { scroll, inner } = makeSubContainer();
+    const hero = el('div', 'settings-sub-hero');
+    hero.append(companionFace(targetChar, 'xl'), el('strong', '', initialVal));
+
+    const card = el('div', 'settings-card');
+    const hWrap = el('label', 'settings-field');
+    hWrap.append(el('span', 'settings-field-lbl', t.lblHerName));
+    const hInp = document.createElement('input');
+    hInp.type = 'text';
+    hInp.maxLength = 10;
+    hInp.value = initialVal;
+    hWrap.append(hInp);
+    card.append(hWrap);
+
+    const statusMsg = el('p', 'settings-status');
+    statusMsg.setAttribute('role', 'status');
+    statusMsg.hidden = true;
+
+    const saveBtn = el('button', 'btn-glass-ios', t.save);
+    saveBtn.type = 'button';
+    let saving = false;
+    saveBtn.addEventListener('click', () => {
+      if (saving) return;
+      const nh = hInp.value.trim();
+      if (!nh || nh.length > 10) {
+        statusMsg.hidden = false;
+        statusMsg.className = 'settings-status err';
+        statusMsg.textContent = t.badName;
+        return;
+      }
+      if (!isNative) {
+        if (targetDeviceId) {
+          state.figures = state.figures.map((f) => (f.id === targetDeviceId ? { ...f, name: nh } : f));
+        } else {
+          state.herName = nh;
+        }
+        syncLivingRoom();
+        statusMsg.hidden = false;
+        statusMsg.className = 'settings-status';
+        statusMsg.textContent = t.saved;
+        setTimeout(() => { if (state.activeView === 'characterName') backFn(); }, 260);
+        return;
+      }
+      saving = true;
+      hInp.disabled = true;
+      saveBtn.disabled = true;
+      saveBtn.textContent = t.saving;
+      statusMsg.hidden = true;
+      const reqId = nextReqId('char-name');
+      waitForReceipt('settings-patch', reqId, (res) => {
+        saving = false;
+        hInp.disabled = false;
+        saveBtn.disabled = false;
+        saveBtn.textContent = t.save;
+        if (res.ok) {
+          if (targetDeviceId) {
+            state.figures = state.figures.map((f) => (f.id === targetDeviceId ? { ...f, name: nh } : f));
+          } else if (state.characterId === targetChar) {
+            state.herName = nh;
+          }
+          syncLivingRoom();
+          statusMsg.hidden = false;
+          statusMsg.className = 'settings-status';
+          statusMsg.textContent = t.saved;
+          setTimeout(() => { if (state.activeView === 'characterName') backFn(); }, 260);
+        } else {
+          statusMsg.hidden = false;
+          statusMsg.className = 'settings-status err';
+          statusMsg.textContent = res.error || t.saveFailed;
+        }
+      });
+      const payload = { reqId, character_id: targetChar, her_name: nh };
+      if (targetDeviceId) payload.device_id = targetDeviceId;
+      nativeSend('settings-patch', payload);
+    });
+
+    inner.append(hero, card, statusMsg, saveBtn);
+    subOverlay.append(scroll);
+    hInp.focus();
+  }
+
+  function openFiguresListSub() {
+    state.activeView = 'figuresList';
+    subOverlay.hidden = false;
+    subOverlay.replaceChildren();
+    subOverlay.append(makeSubHeader(t.figuresListTitle, closeSubPage));
+
+    const current = activeFigure();
+    const { scroll, inner } = makeSubContainer();
+    const card = el('div', 'settings-card');
+    state.figures.forEach((fig) => {
+      const btn = el('button', 'fig-item');
+      btn.type = 'button';
+      const face = companionFace(resolveCharOfFigure(fig), 'lg', batteryGauge(fig).online);
+      const copy = el('span', 'settings-device-copy');
+      const netLabel = fig.wifiSsid ? (fig.wifiSsid === 'iPhone' ? 'iPhone' : fig.wifiSsid) : '--';
+      copy.append(
+        el('strong', '', fig.name),
+        el('small', '', `${netLabel} · ${t.batteryShort} ${batteryTextOf(fig)}${fig.demo ? demoSuffix : ''}`),
+      );
+      btn.append(face, copy);
+      if (current && fig.id === current.id) {
+        btn.append(el('span', 'settings-pill is-cur', t.currentTag));
+      }
+      const statePill = el('span', `settings-pill${batteryGauge(fig).online ? ' is-ok' : ''}`, figureState(fig));
+      btn.append(statePill, chevron());
+      btn.addEventListener('click', () => openDeviceSub(fig.id));
+      card.append(btn);
+    });
+
+    const addBtn = el('button', 'btn-glass-ios secondary', t.addFigure);
+    addBtn.type = 'button';
+    addBtn.addEventListener('click', () => openPairSub(1, 'add'));
+
+    inner.append(card, addBtn);
+    subOverlay.append(scroll);
   }
 
   function openPairSub(startStep = 1, mode = 'add', targetId = null) {
@@ -435,29 +849,33 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     state.pairSig = JSON.stringify([state.pairStep, pw0.bleConnected, pw0.scanning, pw0.found, pw0.ssid, pw0.wifiReady, pw0.message, pw0.firmware, pw0.serviceReady]);
     subOverlay.replaceChildren();
     const editingFig = state.editingFigureId ? findFigure(state.editingFigureId) : null;
-    const backFn = state.pairMode === 'switchWifi' && editingFig ? () => openDeviceSub(editingFig.id) : closeSubPage;
+    const backFn = state.pairMode === 'switchWifi' && editingFig
+      ? () => openDeviceSub(editingFig.id)
+      : (state.pairMode === 'add' && state.figures.length > 1 ? openFiguresListSub : closeSubPage);
     subOverlay.append(makeSubHeader(state.pairMode === 'switchWifi' ? t.switchWifi : t.pairTitle, backFn));
     const L = (zh, en) => (isEn ? en : zh);
     const pairing = state.pairing;
 
-    const body = el('div', 'settings-scroll pair-flow');
+    const { scroll, inner } = makeSubContainer();
     if (state.pairStep === 1) {
       const hero = el('div', 'pair-hero');
       const img = document.createElement('img');
-      img.src = 'assets/xiaojing-s5-fists-hd.png';
+      img.src = assetUrl('assets/xiaojing-s5-fists-hd.png');
       img.alt = '';
       hero.append(img);
 
       const found = pairing.bleConnected || state.bleFound;
       const bleCard = el('button', 's-ble-card');
       bleCard.type = 'button';
-      const bleId = el('span', 's-ble-id', found ? t.bleFound : (pairing.scanning ? t.bleScanning : L('点此搜索附近的手办', 'Tap to search for your figure')));
-      const blePill = el('span', `s-ble-pill${found ? ' found' : ''}`, found ? t.bleFoundPill : (pairing.scanning ? t.bleScanningPill : L('搜索', 'Search')));
+      const bleId = el('span', '', pairing.bleConnected
+        ? (pairing.deviceName || t.bleFound)
+        : (found ? t.bleFound : (pairing.scanning ? t.bleScanning : t.searchFigure)));
+      const blePill = el('span', `s-ble-pill${found ? ' found' : ''}`, pairing.bleConnected ? t.bleConnectedPill : (found ? t.bleFoundPill : (pairing.scanning ? t.bleScanningPill : L('搜索', 'Search'))));
       bleCard.append(bleId, blePill);
 
       const nextBtn = el('button', 'btn-glass-ios', t.next);
       nextBtn.type = 'button';
-      nextBtn.disabled = !found;
+      nextBtn.disabled = isNative ? !pairing.bleConnected : !found;
 
       const markFound = () => {
         state.bleFound = true;
@@ -467,24 +885,17 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
         nextBtn.disabled = false;
       };
       bleCard.addEventListener('click', () => {
-        if (isNative) {
-          // Real BLE scan: the list is filled only by `pairing.found` receipts from Swift.
-          nativeSend('ble-scan');
-          return;
-        }
-        if (!state.bleFound) bleTimer = setTimeout(markFound, motion.matches ? 80 : 650);
+        if (isNative) { nativeSend('ble-scan'); return; }
+        if (!state.bleFound) bleTimer = setTimeout(markFound, motion.matches ? 80 : 500);
       });
-      if (!found && !isNative) bleTimer = setTimeout(markFound, motion.matches ? 80 : 650);
 
-      // Real discovered devices (native): connect by tapping one. No synthetic device list.
       const foundList = el('div', 's-wifi-list');
       const discovered = Array.isArray(pairing.found) ? pairing.found : [];
-      if (isNative && !found && discovered.length > 0) {
+      if (isNative && !pairing.bleConnected && discovered.length > 0) {
         discovered.forEach((dev) => {
           const row = el('button', 's-wifi-row');
           row.type = 'button';
-          const nm = el('span', 's-wifi-name', dev.name || L('手办', 'Figure'));
-          row.append(nm);
+          row.append(el('span', '', dev.name || L('手办', 'Figure')), el('span', 'settings-pill', L('连接', 'Connect')));
           row.addEventListener('click', () => nativeSend('ble-connect', { id: dev.id }));
           foundList.append(row);
         });
@@ -492,39 +903,28 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
         foundList.hidden = true;
       }
 
-      const pairTip = el('p', 'settings-status');
-      pairTip.setAttribute('role', 'status');
-      if (isNative) {
-        pairTip.textContent = pairing.bleConnected
-          ? L('蓝牙已连接，可继续下一步', 'Bluetooth connected. Continue to the next step.')
-          : (pairing.message || (pairing.scanning ? t.bleScanning : L('等待真实蓝牙扫描回执', 'Waiting for a real BLE receipt')));
-      }
-
       nextBtn.addEventListener('click', () => {
         if (isNative && !pairing.bleConnected) return;
-        state.pairStep = 2;
+        state.pairStep = (state.pairMode === 'add' && pairing.bleConnected && pairing.wifiReady) ? 3 : 2;
         renderPairSub();
       });
-      body.append(hero, el('h2', 'pair-title', t.pair1Title), el('p', 'pair-sub', t.pair1Sub), bleCard, foundList, pairTip, nextBtn);
+
+      inner.append(hero, el('h2', 'pair-title', t.pair1Title), el('p', 'pair-sub', t.pair1Sub), bleCard, foundList, nextBtn);
+      if (pairing.bleConnected && pairing.wifiReady && state.pairMode === 'add') {
+        const skipBtn = el('button', 'btn-link-muted', t.bleSkipNet);
+        skipBtn.type = 'button';
+        skipBtn.addEventListener('click', () => { state.pairStep = 3; renderPairSub(); });
+        inner.append(skipBtn);
+      }
     } else if (state.pairStep === 2) {
-      // Firmware currently exposes no Wi-Fi scan op: the SSID is typed by the user and sent via
-      // the BLE `wifi` command; step 3 is entered only after a real `wifi && ready` receipt.
-      const scanHead = el('div', 's-wifi-head');
-      scanHead.append(el('span', '', L('网络名称（SSID）', 'Network name (SSID)')));
-      const currentSsid = pairing.ssid || editingFig?.wifiSsid || '';
-      if (currentSsid) scanHead.append(el('span', 's-ble-pill', currentSsid));
-
-      const list = el('div', 's-wifi-list');
-      list.hidden = true;
-
-      const passCard = el('div', 'settings-card settings-form-card');
+      const passCard = el('div', 'settings-card');
       const ssidWrap = el('label', 'settings-field');
-      ssidWrap.append(el('span', 'settings-field-lbl', L('Wi-Fi 名称', 'Wi-Fi SSID')));
+      ssidWrap.append(el('span', 'settings-field-lbl', L('网络名称', 'Network')));
       const ssidInp = document.createElement('input');
       ssidInp.type = 'text';
       ssidInp.autocomplete = 'off';
-      ssidInp.placeholder = L('输入 2.4GHz 网络名称', 'Enter 2.4GHz network name');
-      ssidInp.value = isNative ? (editingFig?.wifiSsid && /^[\x20-\x7e]+$/.test(editingFig.wifiSsid) ? editingFig.wifiSsid : '') : 'Home-WiFi';
+      ssidInp.placeholder = t.ssidPh;
+      ssidInp.value = isNative ? (editingFig?.wifiSsid && /^[\x20-\x7e]+$/.test(editingFig.wifiSsid) ? editingFig.wifiSsid : '') : (editingFig?.wifiSsid || 'Home-WiFi');
       ssidWrap.append(ssidInp);
 
       const passWrap = el('label', 'settings-field');
@@ -538,76 +938,87 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
 
       const err = el('p', 'settings-status');
       err.setAttribute('role', 'status');
+      err.hidden = true;
       const connBtn = el('button', 'btn-glass-ios', t.connectBtn);
       connBtn.type = 'button';
       connBtn.addEventListener('click', () => {
         const ssid = ssidInp.value.trim();
         const pwd = passInp.value;
         if (!ssid) {
-          err.classList.add('err');
-          err.textContent = L('请输入 Wi-Fi 名称', 'Enter the Wi-Fi name');
-          return;
+          err.hidden = false; err.className = 'settings-status err'; err.textContent = t.badWifiSsid; return;
         }
         if (!pwd.trim()) {
-          err.classList.add('err');
-          err.textContent = t.badWifiPass;
-          return;
+          err.hidden = false; err.className = 'settings-status err'; err.textContent = t.badWifiPass; return;
         }
         if (!isNative) {
-          // Preview/demo only: keep the old in-memory behaviour when nativePilot is absent.
           if (state.pairMode === 'switchWifi' && editingFig) {
-            editingFig.wifiSsid = ssid;
-            editingFig.online = true;
             state.figures = state.figures.map((f) => (f.id === editingFig.id ? { ...f, wifiSsid: ssid, online: true } : f));
             syncLivingRoom();
             openDeviceSub(editingFig.id);
             return;
           }
-          state.figures.push({ id: `DEMO-${state.figures.length + 1}`, name: state.herName, wifiSsid: ssid, batteryText: '--（待设备回执）', firmware: '--', online: true });
+          state.figures.push({ id: `DEMO-${state.figures.length + 1}`, name: state.herName, characterId: 'xiaojing', wifiSsid: ssid, batteryText: '--', firmware: '--', online: true });
           syncLivingRoom();
           state.pairStep = 3;
           renderPairSub();
           return;
         }
-        err.classList.remove('err');
-        err.textContent = L('已发送到设备，等待回执…', 'Sent to device. Waiting for receipt…');
+        err.hidden = false; err.className = 'settings-status info'; err.textContent = L('连接中…', 'Connecting…');
         state.pairing.pendingSsid = ssid;
         nativeSend('wifi-connect', { deviceId: editingFig?.id || state.figures[0]?.id || '', ssid, password: pwd });
       });
-      body.append(el('h2', 'pair-title', t.pair2Title), el('p', 'pair-sub', t.pair2Sub), scanHead, list, passCard, err, connBtn);
+      inner.append(el('h2', 'pair-title', t.pair2Title), el('p', 'pair-sub', t.pair2Sub), passCard, err, connBtn);
     } else {
-      const okAll = isNative ? (pairing.bleConnected && pairing.wifiReady) : true;
+      const bleOk = isNative ? pairing.bleConnected : true;
+      const wifiOk = isNative ? pairing.wifiReady : true;
+      const boundOk = state.figures.length > 0;
+      const svcOk = isNative ? pairing.serviceReady === true : true;
+      const okAll = bleOk && wifiOk && boundOk && svcOk;
+
       const ready = el('div', 'pair-ready');
       const badge = el('div', 'pair-ready-badge');
       const av = document.createElement('img');
-      av.src = 'assets/dock-avatar-2.png';
+      av.src = assetUrl('assets/dock-avatar-2.png');
       av.alt = '';
-      const ok = el('span', 'pair-ready-ok', okAll ? '✓' : '…');
-      badge.append(av, ok);
+      badge.append(av, el('span', `pair-ready-ok${okAll ? '' : ' pending'}`, okAll ? '✓' : '…'));
+      ready.append(badge, el('h2', 'pair-title', okAll ? t.pair3Title : t.pairPendingTitle));
+      inner.append(ready);
+
+      const list = el('div', 'settings-card');
+      const addCheck = (label, okFlag, okText, pendingText) => {
+        const row = el('div', 'settings-row static');
+        row.append(
+          el('span', 'settings-row-title', label),
+          el('span', `settings-pill${okFlag ? ' is-ok' : ' is-warn'}`, okFlag ? okText : pendingText),
+        );
+        list.append(row);
+      };
+      addCheck(L('蓝牙', 'Bluetooth'), bleOk, L('已连接', 'Connected'), L('未连接', 'Disconnected'));
+      addCheck(L('网络', 'Wi-Fi'), wifiOk, pairing.ssid || L('已连接', 'Connected'), L('连接中', 'Pending'));
+      addCheck(L('账号', 'Account'), boundOk, L('已绑定', 'Bound'), L('未绑定', 'Unbound'));
+      addCheck(L('语音', 'Voice'), svcOk, L('已就绪', 'Ready'), L('连接中', 'Pending'));
+      inner.append(list);
+
+      if (!okAll) {
+        const retryBtn = el('button', 'btn-glass-ios secondary', t.pairRetry);
+        retryBtn.type = 'button';
+        retryBtn.addEventListener('click', () => {
+          if (!bleOk) { state.pairStep = 1; renderPairSub(); }
+          else if (!wifiOk) { state.pairStep = 2; renderPairSub(); }
+          else if (isNative) nativeSend('refresh-devices');
+        });
+        inner.append(retryBtn);
+      }
+
       const doneBtn = el('button', 'btn-glass-ios', t.done);
       doneBtn.type = 'button';
       doneBtn.addEventListener('click', () => {
         if (isNative) nativeSend('refresh-devices');
         closeSubPage();
       });
-      ready.append(badge, el('h2', 'pair-title', okAll ? t.pair3Title : L('等待设备确认', 'Waiting for the device')), el('p', 'pair-sub', t.pair3Sub));
-      body.append(ready);
-      if (isNative) {
-        const list = el('div', 'settings-card');
-        const addKv = (k, v) => {
-          const row = el('div', 'settings-row static');
-          row.append(el('span', 'settings-row-title', k), el('span', 'settings-row-val', v));
-          list.append(row);
-        };
-        addKv(L('蓝牙连接', 'Bluetooth'), pairing.bleConnected ? L('已连接', 'Connected') : L('未连接', 'Disconnected'));
-        addKv(L('联网状态', 'Wi-Fi'), pairing.wifiReady ? `${pairing.ssid || '--'} · ${L('已就绪', 'Ready')}` : L('等待设备回执', 'Pending device receipt'));
-        addKv(L('账号绑定', 'Account binding'), state.figures.length > 0 ? L(`已绑定 ${state.figures.length} 台`, `${state.figures.length} bound`) : L('待服务端绑定回执', 'Pending server bind receipt'));
-        addKv(L('语音服务', 'Voice service'), pairing.serviceReady === true ? L('已就绪', 'Ready') : L('待服务端回执', 'Pending server receipt'));
-        body.append(list);
-      }
-      body.append(doneBtn);
+      inner.append(doneBtn);
     }
-    subOverlay.append(body);
+    subOverlay.append(scroll);
   }
 
   function openDeviceSub(figId) {
@@ -617,48 +1028,87 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     state.editingFigureId = fig.id;
     subOverlay.hidden = false;
     subOverlay.replaceChildren();
-    subOverlay.append(makeSubHeader(`${t.deviceTitle}`, closeSubPage));
+    const backTarget = state.figures.length > 1 ? openFiguresListSub : closeSubPage;
+    subOverlay.append(makeSubHeader(t.deviceTitle, backTarget));
 
-    const body = el('div', 'settings-scroll');
+    const { scroll, inner } = makeSubContainer();
+    const demoMark = (v) => (fig.demo ? `${v}${demoSuffix}` : v);
+
+    // Visual Figure Hero Header
+    const hero = el('div', 'settings-sub-hero');
+    hero.append(companionFace(resolveCharOfFigure(fig), 'xl', batteryGauge(fig).online), el('strong', '', fig.name));
+    const chips = el('div', 'settings-chip-row');
+    const stChip = el('span', `settings-chip${batteryGauge(fig).online ? ' is-on' : ''}`);
+    stChip.append(el('span', `settings-dot${batteryGauge(fig).online ? ' is-on' : ''}`), el('span', '', demoMark(figureState(fig))));
+    chips.append(
+      stChip,
+      el('span', 'settings-chip', `${t.batteryShort} ${demoMark(batteryTextOf(fig))}`),
+      el('span', 'settings-chip', demoMark(fig.wifiSsid || '--')),
+    );
+    hero.append(chips);
+
     const card = el('div', 'settings-card');
-    const addKv = (k, v) => {
+
+    // Each bound figure has its own independent nickname.
+    const nameRow = el('button', 'settings-row');
+    nameRow.type = 'button';
+    nameRow.append(el('span', 'settings-row-title', t.lblHerName), el('span', 'settings-row-val', fig.name), chevron());
+    nameRow.addEventListener('click', () => {
+      openCharacterNameSub({ deviceId: fig.id, characterId: resolveCharOfFigure(fig), currentName: fig.name });
+    });
+    card.append(nameRow);
+
+    const addKv = (k, v, cls = '') => {
       const row = el('div', 'settings-row static');
-      row.append(el('span', 'settings-row-title', k), el('span', 'settings-row-val', v));
+      row.append(el('span', 'settings-row-title', k), el('span', `settings-row-val${cls ? ' ' + cls : ''}`, v));
       card.append(row);
     };
-    const demoMark = (v) => (fig.demo ? `${v}${demoSuffix}` : v);
-    addKv(t.lblHerName, fig.name);
-    addKv(t.deviceConn, demoMark(fig.online ? t.connected : t.disconnected));
-    addKv(t.deviceWifi, demoMark(fig.wifiSsid ? (fig.wifiSsid === 'iPhone' ? t.wifiHotspot : fig.wifiSsid) : (isEn ? 'Pending device receipt' : '待设备回执')));
+    addKv(t.deviceConn, demoMark(figureState(fig)), batteryGauge(fig).online ? 'is-on' : '');
+    addKv(t.deviceWifi, demoMark(fig.wifiSsid || '--'));
     addKv(t.deviceBattery, demoMark(batteryTextOf(fig)));
-    addKv(t.deviceFw, demoMark(fig.firmware && fig.firmware !== '' ? fig.firmware : (isEn ? 'Pending device receipt' : '待设备回执')));
+    addKv(t.deviceFw, demoMark(fig.firmware || '--'));
 
-    const actionCard = el('div', 'settings-card settings-actions-card');
+    const actionCard = el('div', 'settings-card');
+    if (state.figures.length > 1 && activeFigure()?.id !== fig.id) {
+      const curBtn = el('button', 'settings-row accent');
+      curBtn.type = 'button';
+      curBtn.append(el('span', 'settings-row-title', t.setCurrentFigure));
+      curBtn.addEventListener('click', () => {
+        state.activeFigureId = fig.id;
+        nativeSend('select-figure', { deviceId: fig.id });
+        syncLivingRoom();
+        openDeviceSub(fig.id);
+      });
+      actionCard.append(curBtn);
+    }
+
     const switchBtn = el('button', 'settings-row');
     switchBtn.type = 'button';
-    switchBtn.append(el('span', 'settings-row-title', t.switchWifi), el('span', 'settings-chevron', '›'));
+    switchBtn.append(el('span', 'settings-row-title', t.switchWifi), chevron());
     switchBtn.addEventListener('click', () => openPairSub(2, 'switchWifi', fig.id));
+    actionCard.append(switchBtn);
 
-    let unbindArmed = false;
+    if (state.figures.length === 1) {
+      const addRow = el('button', 'settings-row accent');
+      addRow.type = 'button';
+      addRow.append(el('span', 'settings-row-title', t.addFigure), chevron());
+      addRow.addEventListener('click', () => openPairSub(1, 'add'));
+      actionCard.append(addRow);
+    }
+
     const unbindBtn = el('button', 'settings-row danger');
     unbindBtn.type = 'button';
-    const unbindLbl = el('span', 'settings-row-title', t.unbind);
-    unbindBtn.append(unbindLbl);
+    unbindBtn.append(el('span', 'settings-row-title', t.unbind));
     unbindBtn.addEventListener('click', () => {
-      if (!unbindArmed) {
-        unbindArmed = true;
-        unbindLbl.textContent = t.unbindConfirm;
-        return;
-      }
-      state.figures = state.figures.filter((f) => f.id !== fig.id);
-      nativeSend('device-unbind', { deviceId: fig.id });
-      syncLivingRoom();
-      closeSubPage();
+      openUnbindDialog(fig, () => {
+        if (state.figures.length > 1) openFiguresListSub();
+        else closeSubPage();
+      });
     });
+    actionCard.append(unbindBtn);
 
-    actionCard.append(switchBtn, unbindBtn);
-    body.append(card, actionCard);
-    subOverlay.append(body);
+    inner.append(hero, card, actionCard);
+    subOverlay.append(scroll);
   }
 
   function openByokSub() {
@@ -667,24 +1117,213 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     subOverlay.replaceChildren();
     subOverlay.append(makeSubHeader(t.byokTitle, closeSubPage));
 
-    const body = el('div', 'settings-scroll');
-    const pct = state.usage.byokActive ? 100 : (quotaPct() ?? 0);
+    const { scroll, inner } = makeSubContainer();
+    const pct = quotaPct();
 
+    // Rich Quota Hero Card
     const quotaCard = el('div', 'settings-card settings-quota-card');
     const qHead = el('div', 'settings-quota-head');
-    qHead.append(
-      el('span', '', state.usage.byokActive ? t.byokActiveLabel : t.byokBarLabel),
-      el('strong', '', quotaText()),
-    );
+    const qLabel = el('div', 'settings-quota-label');
+    const qBadge = el('span', `settings-quota-badge${state.usage.byokActive ? ' is-byok' : ''}`, state.usage.byokActive ? t.byokActiveLabel : t.byokPlatformMode);
+    const qTitleText = state.usage.byokActive
+      ? (multiProvider ? state.usage.byokActiveModel || t.byokModeTitle : 'DeepSeek')
+      : t.quotaLabel;
+    qLabel.append(qBadge, el('span', 'q-title', qTitleText));
+    qHead.append(qLabel, el('strong', '', quotaText()));
     const barTrack = el('div', 'settings-quota-track');
     const barFill = el('span', 'settings-quota-fill');
-    barFill.style.width = `${pct}%`;
+    barTrack.hidden = pct === null;
+    barFill.style.width = `${pct ?? 0}%`;
     barTrack.append(barFill);
     quotaCard.append(qHead, barTrack);
 
-    const keyCard = el('div', 'settings-card settings-form-card');
-    const toggleRow = el('div', 'settings-row static');
+    // Web Search Card
+    const webCard = el('div', 'settings-card');
+    const webMsg = el('p', 'settings-status');
+    webMsg.setAttribute('role', 'status');
+    webMsg.hidden = true;
+
+    const webRow = el('div', 'settings-row static');
+    webRow.append(el('span', 'settings-row-title', t.webSearch), makeSwitch(state.webSearch, t.webSearch, (checked, inp) => {
+      const prior = state.webSearch;
+      if (!isNative) { state.webSearch = checked; return; }
+      inp.disabled = true;
+      webMsg.hidden = true;
+      const reqId = nextReqId('web');
+      waitForReceipt('settings-patch', reqId, (res) => {
+        inp.disabled = false;
+        if (res.ok) { state.webSearch = checked; webMsg.hidden = true; }
+        else { inp.checked = prior; webMsg.hidden = false; webMsg.className = 'settings-status err'; webMsg.textContent = res.error || t.saveFailed; }
+      });
+      nativeSend('settings-patch', { reqId, web_search: checked });
+    }));
+    webCard.append(webRow);
+
+    // Standard BYOK Configuration Card (Base URL / API Format / API Key + eye / Models list)
+    const byokCard = el('div', 'settings-card');
+    let draftModels = sanitizeModelsList(state.usage.byokModels);
+    let draftActiveModel = draftModels.includes(state.usage.byokActiveModel) ? state.usage.byokActiveModel : (draftModels[0] || '');
+    let adderOpen = false;
+    let keyVisible = false;
+
+    // 1. Base URL
+    const urlField = el('label', 'settings-field');
+    urlField.append(el('span', 'settings-field-lbl', t.byokBaseUrlLabel));
+    const urlInp = document.createElement('input');
+    urlInp.type = 'url';
+    urlInp.autocomplete = 'off';
+    urlInp.spellcheck = false;
+    urlInp.inputMode = 'url';
+    urlInp.placeholder = t.byokBaseUrlPh;
+    urlInp.value = state.usage.byokBaseUrl || '';
+    urlField.append(urlInp);
+
+    // 2. API Format dropdown
+    const fmtField = el('label', 'settings-field');
+    fmtField.append(el('span', 'settings-field-lbl', t.byokFormatLabel));
+    const fmtWrap = el('div', 'settings-select-wrap');
+    const fmtSel = document.createElement('select');
+    fmtSel.setAttribute('aria-label', t.byokFormatLabel);
+    for (const opt of BYOK_FORMATS) {
+      const o = document.createElement('option');
+      o.value = opt.value;
+      o.textContent = opt.label;
+      fmtSel.append(o);
+    }
+    const initFmt = BYOK_FORMATS.some((f) => f.value === state.usage.byokFormat) ? state.usage.byokFormat : BYOK_FORMATS[0].value;
+    fmtSel.value = initFmt;
+    const fmtChev = el('span', 'settings-select-chev');
+    fmtChev.innerHTML = ICONS.chevDown;
+    fmtWrap.append(fmtSel, fmtChev);
+    fmtField.append(fmtWrap);
+
+    // 3. API Key with eye visibility toggle
+    const keyField = el('div', 'settings-field');
+    const keyLbl = el('label', 'settings-field-lbl', multiProvider ? t.byokKeyLabel : 'DeepSeek API Key');
+    keyLbl.htmlFor = 'settings-byok-key-input';
+    const keyWrap = el('div', 'settings-input-wrap');
     const keyInp = document.createElement('input');
+    keyInp.id = 'settings-byok-key-input';
+    keyInp.type = 'password';
+    keyInp.spellcheck = false;
+    keyInp.placeholder = state.usage.byokHasKey ? t.byokKeySavedPh : t.byokKeyPh;
+    keyInp.autocapitalize = 'none';
+    keyInp.autocomplete = 'off';
+    keyInp.setAttribute('autocorrect', 'off');
+    keyInp.setAttribute('enterkeyhint', 'done');
+    keyInp.value = '';
+    keyInp.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); saveBtn.click(); }
+    });
+    const eyeBtn = el('button', 'settings-eye-btn');
+    eyeBtn.type = 'button';
+    eyeBtn.innerHTML = ICONS.eye;
+    eyeBtn.setAttribute('aria-label', t.byokShowKey);
+    eyeBtn.setAttribute('aria-pressed', 'false');
+    eyeBtn.addEventListener('click', () => {
+      keyVisible = !keyVisible;
+      keyInp.type = keyVisible ? 'text' : 'password';
+      eyeBtn.innerHTML = keyVisible ? ICONS.eyeOff : ICONS.eye;
+      eyeBtn.setAttribute('aria-label', keyVisible ? t.byokHideKey : t.byokShowKey);
+      eyeBtn.setAttribute('aria-pressed', String(keyVisible));
+    });
+    keyWrap.append(keyInp, eyeBtn);
+    keyField.append(keyLbl, keyWrap);
+
+    // 4. Models List with "+ 添加模型" & empty state
+    const modelsSec = el('div', 'settings-models-section');
+    const modelsHead = el('div', 'settings-models-head');
+    modelsHead.append(el('span', 'settings-field-lbl', t.byokModelsLabel));
+    const addModelBtn = el('button', 'settings-add-model-btn');
+    addModelBtn.type = 'button';
+    addModelBtn.innerHTML = `${ICONS.plus}<span>${t.byokAddModel}</span>`;
+    modelsHead.append(addModelBtn);
+
+    const adderRow = el('div', 'settings-model-adder');
+    adderRow.hidden = true;
+    const modelInp = document.createElement('input');
+    modelInp.type = 'text';
+    modelInp.autocomplete = 'off';
+    modelInp.spellcheck = false;
+    modelInp.placeholder = t.byokModelPh;
+    modelInp.setAttribute('aria-label', t.byokModelPh);
+    const modelOkBtn = el('button', 'settings-model-add-ok', t.byokAddConfirm);
+    modelOkBtn.type = 'button';
+    adderRow.append(modelInp, modelOkBtn);
+
+    const modelsContainer = el('div');
+
+    let checking = false;
+    function renderModels() {
+      modelsContainer.replaceChildren();
+      if (draftModels.length === 0) {
+        const empty = el('div', 'settings-models-empty');
+        empty.insertAdjacentHTML('beforeend', ICONS.info);
+        empty.append(el('span', '', t.byokModelsEmpty));
+        modelsContainer.append(empty);
+        return;
+      }
+      const list = el('div', 'settings-model-list');
+      draftModels.forEach((id) => {
+        const isAct = id === draftActiveModel;
+        const item = el('div', `settings-model-item${isAct ? ' is-active' : ''}`);
+        const pickBtn = el('button', 'settings-model-pick');
+        pickBtn.type = 'button';
+        pickBtn.disabled = checking;
+        pickBtn.setAttribute('aria-pressed', String(isAct));
+        const chk = el('span', 'settings-model-check');
+        chk.innerHTML = ICONS.check;
+        pickBtn.append(chk, el('span', 'settings-model-name', id));
+        pickBtn.addEventListener('click', () => {
+          draftActiveModel = id;
+          renderModels();
+        });
+        const delBtn = el('button', 'settings-model-del');
+        delBtn.type = 'button';
+        delBtn.disabled = checking;
+        delBtn.innerHTML = ICONS.close;
+        delBtn.setAttribute('aria-label', `${t.byokRemoveModel} ${id}`);
+        delBtn.addEventListener('click', () => {
+          draftModels = draftModels.filter((m) => m !== id);
+          if (draftActiveModel === id) draftActiveModel = draftModels[0] || '';
+          renderModels();
+        });
+        item.append(pickBtn, delBtn);
+        list.append(item);
+      });
+      modelsContainer.append(list);
+    }
+
+    function commitModelAdd() {
+      const val = modelInp.value.trim();
+      if (!val) return;
+      if (!draftModels.includes(val)) {
+        draftModels.push(val);
+      }
+      if (!draftActiveModel) draftActiveModel = val;
+      modelInp.value = '';
+      adderOpen = false;
+      adderRow.hidden = true;
+      renderModels();
+    }
+
+    addModelBtn.addEventListener('click', () => {
+      if (checking) return;
+      adderOpen = !adderOpen;
+      adderRow.hidden = !adderOpen;
+      if (adderOpen) modelInp.focus();
+    });
+    modelOkBtn.addEventListener('click', commitModelAdd);
+    modelInp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitModelAdd();
+      }
+    });
+
+    renderModels();
+    modelsSec.append(modelsHead, adderRow, modelsContainer);
+
     const sw = makeSwitch(state.usage.byokActive, t.byokToggle, (checked) => {
       if (!checked) {
         state.usage.byokActive = false;
@@ -692,44 +1331,128 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
         syncLivingRoom();
         openByokSub();
       } else {
-        keyInp.focus();
+        (multiProvider ? urlInp : keyInp).focus();
       }
     });
     const byokSwitch = sw.querySelector('input');
-    toggleRow.append(el('span', 'settings-row-title', t.byokToggle), sw);
+    const byokRow = el('div', 'settings-row static');
+    byokRow.append(el('span', 'settings-row-title', t.byokToggle), sw);
 
-    const kWrap = el('label', 'settings-field');
-    kWrap.append(el('span', 'settings-field-lbl', t.byokKeyLabel));
-    keyInp.type = 'text';
-    keyInp.autocomplete = 'off';
-    keyInp.placeholder = t.byokKeyPh;
-    keyInp.value = state.usage.byokKey || '';
-    kWrap.append(keyInp);
-    keyCard.append(toggleRow, kWrap);
+    if (multiProvider) byokCard.append(byokRow, urlField, fmtField, keyField, modelsSec);
+    else byokCard.append(keyField);
 
     const statusMsg = el('p', 'settings-status');
     statusMsg.setAttribute('role', 'status');
+    statusMsg.hidden = true;
 
     const saveBtn = el('button', 'btn-glass-ios', t.byokSave);
     saveBtn.type = 'button';
+
+    function setFormDisabled(dis) {
+      urlInp.disabled = dis;
+      fmtSel.disabled = dis;
+      keyInp.disabled = dis;
+      eyeBtn.disabled = dis;
+      addModelBtn.disabled = dis;
+      modelInp.disabled = dis;
+      modelOkBtn.disabled = dis;
+      saveBtn.disabled = dis;
+      renderModels();
+    }
+
     saveBtn.addEventListener('click', () => {
-      const val = keyInp.value.trim();
-      if (!val.startsWith('sk-') || val.length < 6) {
-        statusMsg.classList.add('err');
+      if (checking) return;
+      const baseUrlVal = multiProvider ? urlInp.value.trim() : '';
+      const formatVal = multiProvider ? fmtSel.value : '';
+      const keyVal = keyInp.value.trim();
+
+      if (baseUrlVal && !/^https?:\/\/\S+$/i.test(baseUrlVal)) {
+        statusMsg.hidden = false;
+        statusMsg.className = 'settings-status err';
+        statusMsg.textContent = t.badBaseUrl;
+        if (byokSwitch) byokSwitch.checked = state.usage.byokActive;
+        return;
+      }
+      if (!keyVal && !state.usage.byokHasKey) {
+        statusMsg.hidden = false;
+        statusMsg.className = 'settings-status err';
         statusMsg.textContent = t.badKey;
         if (byokSwitch) byokSwitch.checked = state.usage.byokActive;
         return;
       }
-      state.usage.byokKey = val;
-      state.usage.byokActive = true;
-      nativeSend('byok-save', { key: val });
-      syncLivingRoom();
-      openByokSub();
+      if (keyVal && (multiProvider ? keyVal.length < 6 : !deepSeekKey.test(keyVal))) {
+        statusMsg.hidden = false;
+        statusMsg.className = 'settings-status err';
+        statusMsg.textContent = t.badKey;
+        if (byokSwitch) byokSwitch.checked = state.usage.byokActive;
+        return;
+      }
+
+      const activeModelVal = draftModels.includes(draftActiveModel) ? draftActiveModel : (draftModels[0] || '');
+      if (!isNative) {
+        if (keyVal) {
+          keyInp.value = '';
+          state.usage.byokHasKey = true;
+        }
+        state.usage.byokBaseUrl = baseUrlVal;
+        state.usage.byokFormat = formatVal;
+        state.usage.byokModels = [...draftModels];
+        state.usage.byokActiveModel = activeModelVal;
+        state.usage.byokActive = true;
+        syncLivingRoom();
+        openByokSub();
+        return;
+      }
+      checking = true;
+      setFormDisabled(true);
+      saveBtn.textContent = t.byokChecking;
+      statusMsg.hidden = true;
+      const reqId = nextReqId('byok');
+      waitForReceipt('byok-save', reqId, (res) => {
+        if (!subOverlay.contains(keyInp) || state.activeView !== 'byok') return;
+        checking = false;
+        setFormDisabled(false);
+        saveBtn.textContent = !multiProvider && state.usage.byokActive ? (isEn ? 'Update key' : '更新密钥') : t.byokSave;
+        if (res.ok) {
+          if (keyVal) {
+            keyInp.value = '';
+            state.usage.byokHasKey = true;
+          }
+          state.usage.byokBaseUrl = baseUrlVal;
+          state.usage.byokFormat = formatVal;
+          state.usage.byokModels = [...draftModels];
+          state.usage.byokActiveModel = activeModelVal;
+          state.usage.byokActive = true;
+          syncLivingRoom();
+          openByokSub();
+        } else {
+          if (byokSwitch) byokSwitch.checked = state.usage.byokActive;
+          statusMsg.hidden = false;
+          statusMsg.className = 'settings-status err';
+          statusMsg.textContent = res.error || t.byokFailed;
+        }
+      });
+      const payload = { reqId, key: keyVal };
+      if (multiProvider) Object.assign(payload, {
+        base_url: baseUrlVal, api_format: formatVal,
+        models: [...draftModels], active_model: activeModelVal,
+      });
+      nativeSend('byok-save', payload);
     });
 
-    body.append(quotaCard, keyCard, statusMsg, saveBtn);
+    inner.append(quotaCard, webCard, webMsg, byokCard);
+    if (!multiProvider) {
+      const hint = el('p', 'settings-key-note', isEn ? 'Only for text chats on this phone.' : '仅用于本机的文字聊天。');
+      inner.append(hint);
+      if (state.usage.byokActive) {
+        saveBtn.textContent = isEn ? 'Update key' : '更新密钥';
+        saveBtn.disabled = true;
+        keyInp.addEventListener('input', () => { saveBtn.disabled = checking || !keyInp.value.trim(); });
+      }
+    }
+    inner.append(statusMsg, saveBtn);
     if (state.usage.byokActive) {
-      const platBtn = el('button', 'btn-link-muted center', t.byokUsePlatform);
+      const platBtn = el('button', 'btn-link-muted', t.byokUsePlatform);
       platBtn.type = 'button';
       platBtn.addEventListener('click', () => {
         state.usage.byokActive = false;
@@ -737,69 +1460,26 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
         syncLivingRoom();
         openByokSub();
       });
-      body.append(platBtn);
+      inner.append(platBtn);
     }
-    subOverlay.append(body);
-  }
-
-  function openResetSub() {
-    state.activeView = 'reset';
-    subOverlay.hidden = false;
-    subOverlay.replaceChildren();
-    subOverlay.append(makeSubHeader(resetTitleText(), closeSubPage));
-
-    const body = el('div', 'settings-scroll');
-    const vCard = el('div', 'settings-card settings-form-card');
-    const sendRow = el('div', 'settings-verify-head');
-    const sendBtn = el('button', 's-wifi-rescan', t.sendCode);
-    sendBtn.type = 'button';
-    const codeStatus = el('p', 'settings-status');
-    codeStatus.setAttribute('role', 'status');
-    sendBtn.addEventListener('click', () => {
-      nativeSend('confirm-code', { purpose: 'reset_confirm' });
-      codeStatus.classList.remove('err');
-      codeStatus.textContent = codeSentText();
-    });
-    sendRow.append(el('strong', '', resetTitleText()), sendBtn);
-
-    const cInp = document.createElement('input');
-    cInp.type = 'text';
-    cInp.inputMode = 'numeric';
-    cInp.maxLength = 6;
-    cInp.placeholder = t.codePh;
-
-    const confirmBtn = el('button', 'btn-glass-ios danger', t.confirmReset);
-    confirmBtn.type = 'button';
-    confirmBtn.addEventListener('click', () => {
-      const code = cInp.value.trim();
-      if (!/^\d{6}$/.test(code)) {
-        codeStatus.classList.add('err');
-        codeStatus.textContent = t.badCode;
-        return;
-      }
-      nativeSend('reset-relationship', { code });
-      codeStatus.classList.remove('err');
-      codeStatus.textContent = t.resetDone;
-    });
-    vCard.append(sendRow, cInp, codeStatus, confirmBtn);
-    body.append(vCard);
-    subOverlay.append(body);
+    subOverlay.append(scroll);
   }
 
   function openSwitchAccountSub() {
     state.activeView = 'switchAccount';
     subOverlay.hidden = false;
     subOverlay.replaceChildren();
-    subOverlay.append(makeSubHeader(t.switchAccTitle, closeSubPage));
+    subOverlay.append(makeSubHeader(t.switchAccTitle, openAccountSub));
 
-    const body = el('div', 'settings-scroll');
+    const { scroll, inner } = makeSubContainer();
     const card = el('div', 'settings-card');
     for (const acc of state.accounts) {
       const row = el('button', `settings-row acc-row${acc.active ? ' active' : ''}`);
       row.type = 'button';
       const av = el('span', 'acc-avatar', (acc.name || acc.email || 'U').slice(0, 1).toUpperCase());
+      if (acc.active) av.classList.add('user-photo');
       const copy = el('span', 'acc-copy');
-      copy.append(el('strong', '', acc.name), el('small', '', maskEmail(acc.email)));
+      copy.append(el('strong', '', acc.name || t.notSet), el('small', '', maskEmail(acc.email)));
       row.append(av, copy);
       if (acc.active) row.append(el('span', 'acc-check', '✓'));
       row.addEventListener('click', () => {
@@ -810,7 +1490,7 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
           nativeSend('switch-account', { email: acc.email });
           syncLivingRoom();
         }
-        closeSubPage();
+        openAccountSub();
       });
       card.append(row);
     }
@@ -824,160 +1504,214 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
         window.parent.postMessage({ type: 'aimeu-auth', action: 'login-to-s6' }, '*');
       }
     });
-    body.append(card, otherBtn);
-    subOverlay.append(body);
+    inner.append(card, otherBtn);
+    subOverlay.append(scroll);
+  }
+
+  function buildMainRowsCard() {
+    const card = el('div', 'settings-card has-icons');
+
+    const makeFigureRow = () => {
+      if (state.devicesLoading) {
+        const loading = el('div', 'settings-loading-row');
+        loading.append(el('span', 'settings-spinner'), el('span', '', t.syncingDevices));
+        return loading;
+      }
+      if (state.figures.length > 0) {
+        const btn = el('button', 'pilot-connect');
+        btn.type = 'button';
+        const cur = activeFigure();
+        const trail = el('span', 'settings-row-trail');
+        if (state.figures.length === 1) {
+          const isOn = batteryGauge(cur).online;
+          const chip = el('span', `settings-state-chip${isOn ? ' is-on' : ''}`);
+          chip.append(
+            el('span', `settings-dot${isOn ? ' is-on' : ''}`),
+            el('span', 'live-device-state', figureSummary(cur)),
+          );
+          if (batteryGauge(cur).isKnown) chip.setAttribute('aria-label', figureState(cur) + ' · ' + t.batteryShort + ' ' + batteryTextOf(cur));
+          trail.append(chip);
+        } else {
+          const stack = el('span', 'settings-face-stack');
+          state.figures.slice(0, 2).forEach((f) => {
+            stack.append(companionFace(resolveCharOfFigure(f), 'sm', batteryGauge(f).online));
+          });
+          const isOn = isAnyConnected();
+          trail.append(stack, el('span', `live-device-state${isOn ? ' is-on' : ''}`, t.figuresCount(state.figures.length)));
+        }
+        btn.append(icoCircle('figure'), el('span', 'settings-row-title', t.gFigure), trail, chevron());
+        btn.addEventListener('click', () => {
+          if (state.figures.length === 1 && cur) openDeviceSub(cur.id);
+          else openFiguresListSub();
+        });
+        return btn;
+      }
+      const btn = el('button', 'pilot-connect');
+      btn.type = 'button';
+      const trail = el('span', 'settings-row-trail');
+      trail.append(el('span', 'live-device-state', t.disconnected));
+      btn.append(icoCircle('figure'), el('span', 'settings-row-title', t.connectTitle), trail, chevron());
+      btn.addEventListener('click', () => openPairSub(1, 'add'));
+      return btn;
+    };
+
+    const makeNameRow = () => {
+      const row = el('button', 'settings-row');
+      row.type = 'button';
+      const trail = el('span', 'settings-row-trail');
+      trail.append(companionFace(state.characterId, 'sm'), el('span', 'settings-row-val', activeDisplayName()));
+      row.append(icoCircle('spark'), el('span', 'settings-row-title', t.lblHerName), trail, chevron());
+      row.addEventListener('click', () => openCharacterNameSub());
+      return row;
+    };
+
+    const makeQuotaRow = () => {
+      const row = el('button', 'settings-row');
+      row.type = 'button';
+      const qPct = quotaPct();
+      const trail = el('span', 'settings-row-trail');
+      if (state.usage.byokActive) {
+        trail.append(el('span', 'settings-byok-badge', t.usingByok));
+      } else {
+        const rightVal = qPct === null ? '--' : `${qPct}%${demo ? demoSuffix : ''}`;
+        if (qPct !== null) trail.setAttribute('aria-label', `${t.quotaLeft(qPct)}${demo ? demoSuffix : ''}`);
+        trail.append(el('span', 'settings-row-val', rightVal));
+        if (qPct !== null) {
+          const meter = el('span', 'settings-mini-meter');
+          meter.setAttribute('aria-hidden', 'true');
+          const fill = document.createElement('i');
+          fill.style.width = `${state.usage.grade === 'blocked' ? 0 : qPct}%`;
+          meter.append(fill);
+          trail.append(meter);
+        }
+      }
+      row.append(icoCircle('sliders'), el('span', 'settings-row-title', t.gChat), trail, chevron());
+      row.addEventListener('click', openByokSub);
+      return row;
+    };
+
+    // Frozen clean IA (strictly 3 rows):
+    // Bound: My Figures -> Companion Name -> Chat & Usage
+    // Unbound: Companion Name -> Connect Figure -> Chat & Usage
+    if (state.figures.length > 0) {
+      card.append(makeFigureRow(), makeNameRow(), makeQuotaRow());
+    } else {
+      card.append(makeNameRow(), makeFigureRow(), makeQuotaRow());
+    }
+    return card;
   }
 
   function renderMain() {
     scrollBody.replaceChildren();
+    const inner = el('div', 'settings-inner');
 
-    // Top Profile Card (no adult badge)
-    const profileBtn = el('button', 'settings-profile-card');
+    // Top Account Card: converges email, profile, switch account & logout.
+    const profileCard = el('div', 'settings-profile-card');
+    const profileBtn = el('button', 'settings-profile-link');
     profileBtn.type = 'button';
-    const av = document.createElement('img');
-    av.src = profileAvatarSrc();
-    av.alt = '';
+    const initial = (state.userName || state.email || 'U').trim().slice(0, 1).toUpperCase();
+    const av = portrait.avatarButton(initial);
     const pCopy = el('div', 'settings-profile-copy');
     pCopy.append(
-      el('strong', '', state.herName),
-      el('span', '', `${state.userName || (isEn ? 'Not set' : '未设置')} · ${state.email || '--'}`),
+      el('strong', '', state.userName || t.notSet),
+      el('span', '', state.email || '--'),
     );
-    profileBtn.append(av, pCopy, el('span', 'settings-chevron', '›'));
-    profileBtn.addEventListener('click', openProfileSub);
-    scrollBody.append(profileBtn);
+    profileBtn.append(pCopy, chevron());
+    profileBtn.addEventListener('click', openAccountSub);
+    profileCard.append(av, profileBtn);
+    inner.append(profileCard);
 
     if (demo) {
       const demoNote = el('p', 'settings-status center', t.demoPreviewNote);
       demoNote.setAttribute('role', 'note');
       demoNote.id = 'settings-demo-note';
-      scrollBody.append(demoNote);
+      inner.append(demoNote);
     }
 
-    // Group 1: My Figures (1 figure -> 1 account, 1 account -> N figures)
-    scrollBody.append(el('div', 'settings-group-label', t.gFigure));
-    const figureCard = el('div', 'settings-card');
-    if (state.figures.length === 0) {
-      const connectBtn = el('button', 'pilot-connect');
-      connectBtn.type = 'button';
-      const iconBox = el('span', 'settings-device-icon');
-      iconBox.setAttribute('aria-hidden', 'true');
-      iconBox.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18l6-5-12-9m0 10 12-9-6-5"/></svg>`;
-      const devCopy = el('span', 'settings-device-copy');
-      devCopy.append(el('strong', '', connectTitleText()), el('small', '', t.connectSub));
-      const liveBadge = el('span', 'live-device-state', t.disconnected);
-      connectBtn.append(iconBox, devCopy, liveBadge, el('span', 'settings-chevron', '›'));
-      connectBtn.addEventListener('click', () => openPairSub(1, 'add'));
-      figureCard.append(connectBtn);
-    } else {
-      state.figures.forEach((fig, idx) => {
-        const figBtn = el('button', idx === 0 ? 'pilot-connect' : 'settings-row fig-item');
-        figBtn.type = 'button';
-        const iconBox = el('span', 'settings-device-icon');
-        iconBox.setAttribute('aria-hidden', 'true');
-        iconBox.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18l6-5-12-9m0 10 12-9-6-5"/></svg>`;
-        const devCopy = el('span', 'settings-device-copy');
-        const netLabel = fig.wifiSsid ? (fig.wifiSsid === 'iPhone' ? t.wifiHotspot : fig.wifiSsid) : (isEn ? 'Pending receipt' : '待设备回执');
-        devCopy.append(el('strong', '', fig.name), el('small', '', `${netLabel} · ${t.batteryShort} ${batteryTextOf(fig)}${fig.demo ? demoSuffix : ''}`));
-        const stateLbl = el('span', `${idx === 0 ? 'live-device-state' : 'settings-row-val'}${fig.online ? ' is-on' : ''}`, fig.online ? t.connected : t.disconnected);
-        figBtn.append(iconBox, devCopy, stateLbl, el('span', 'settings-chevron', '›'));
-        figBtn.addEventListener('click', () => openDeviceSub(fig.id));
-        figureCard.append(figBtn);
-      });
-      const addRow = el('button', 'settings-row settings-add-figure', t.addFigure);
-      addRow.type = 'button';
-      addRow.addEventListener('click', () => openPairSub(1, 'add'));
-      figureCard.append(addRow);
-    }
-    scrollBody.append(figureCard);
+    inner.append(buildMainRowsCard());
 
-    // Group 2: Chat Preferences (Web Search only)
-    scrollBody.append(el('div', 'settings-group-label', t.gChat));
-    const chatCard = el('div', 'settings-card');
-    const wRow = el('div', 'settings-row static');
-    wRow.append(el('span', 'settings-row-title', t.webSearch), makeSwitch(state.webSearch, t.webSearch, (v) => {
-      state.webSearch = v;
-      nativeSend('settings-patch', { web_search: v });
-    }));
-    chatCard.append(wRow);
-    scrollBody.append(chatCard);
+    // Tasteful Aimeu brand vignette & signature footer (mirrors residence.html wordmark)
+    const brand = el('div', 'settings-brand-stage');
+    brand.setAttribute('aria-hidden', 'true');
+    const vig = el('div', `settings-companion-vignette${state.characterId === 'xiaojing' ? '' : ' is-meu'}`);
+    const vigImg = document.createElement('img');
+    vigImg.src = assetUrl(state.characterId === 'xiaojing' ? 'media/express/000.webp' : 'meu/room/000.webp');
+    vigImg.alt = '';
+    vig.append(vigImg);
 
-    // Group 3: Usage & API Key
-    scrollBody.append(el('div', 'settings-group-label', t.gQuota));
-    const quotaCard = el('div', 'settings-card');
-    const quotaRow = el('button', 'settings-row');
-    quotaRow.type = 'button';
-    const qPct = quotaPct();
-    quotaRow.append(
-      el('span', 'settings-row-title', state.usage.byokActive ? t.usingByok : (qPct === null ? (isEn ? 'Daily quota: pending receipt' : '今日额度：待接口回执') : `${t.quotaLeft(qPct)}${demo ? demoSuffix : ''}`)),
-      el('span', 'settings-chevron', '›'),
-    );
-    quotaRow.addEventListener('click', openByokSub);
-    quotaCard.append(quotaRow);
-    scrollBody.append(quotaCard);
+    const wm = el('div', 'settings-wordmark');
+    const wmIcon = document.createElement('img');
+    wmIcon.className = 'wm-icon';
+    wmIcon.src = assetUrl('assets/aimeu-appicon-1024.png');
+    wmIcon.alt = '';
+    const wmSig = document.createElement('img');
+    wmSig.className = 'wm-sig';
+    wmSig.src = assetUrl('assets/aimeu-meu-lettering-tight.png');
+    wmSig.alt = '';
+    wm.append(wmIcon, el('span', '', 'Ai'), wmSig);
 
-    // Group 4: Account (Reset Relationship / Switch Account / Log Out)
-    scrollBody.append(el('div', 'settings-group-label', t.gAccount));
-    const accCard = el('div', 'settings-card');
+    brand.append(vig, wm);
+    inner.append(brand);
 
-    const resetRow = el('button', 'settings-row');
-    resetRow.type = 'button';
-    resetRow.append(el('span', 'settings-row-title', resetTitleText()), el('span', 'settings-chevron', '›'));
-    resetRow.addEventListener('click', openResetSub);
-
-    const accTip = el('p', 'settings-status center');
-    accTip.setAttribute('role', 'status');
-
-    const switchRow = el('button', 'settings-row');
-    switchRow.type = 'button';
-    switchRow.append(el('span', 'settings-row-title', t.switchAccount), el('span', 'settings-chevron', '›'));
-    switchRow.addEventListener('click', openSwitchAccountSub);
-
-    const logoutRow = el('button', 'settings-row danger');
-    logoutRow.type = 'button';
-    logoutRow.append(el('span', 'settings-row-title', t.logout), el('span', 'settings-chevron', '›'));
-    logoutRow.addEventListener('click', () => {
-      nativeSend('logout');
-      if (window.parent && window.parent !== window) {
-        closeAll();
-        window.parent.postMessage({ type: 'aimeu-auth', action: 'logout' }, '*');
-      } else {
-        accTip.textContent = t.loggedOutTip;
-      }
-    });
-
-    accCard.append(resetRow, switchRow, logoutRow);
-    scrollBody.append(accCard, accTip);
+    scrollBody.append(inner);
   }
 
   window.syncSettingsFromPilot = (data) => {
     if (!data || typeof data !== 'object') return;
+    if (typeof data.accountId === 'string' && data.accountId && state.accountId && data.accountId !== state.accountId) {
+      clearAllPending();
+      state.figures = [];
+      lastRefresh = -Infinity;
+      state.activeFigureId = null;
+      state.usage = { leftRatio: null, grade: null, byokActive: false, byokHasKey: false, byokBaseUrl: '', byokFormat: 'openai-chat', byokModels: [], byokActiveModel: '' };
+      state.pairing = { bleConnected: false, scanning: false, found: [], deviceName: '', ssid: '', wifiReady: false, accountBound: false, serviceReady: false, firmware: '', message: '', pendingSsid: '' };
+      state.userName = '';
+      state.accounts = [];
+      state.herName = '';
+      state.email = '';
+      state.birth = '';
+      state.devicesLoading = true;
+      closeSubPage();
+    }
+    if (typeof data.accountId === 'string' && data.accountId) state.accountId = data.accountId;
     if (data.characterId === 'xiaojing' || data.characterId === 'meu') {
       state.characterId = data.characterId;
     }
-    if (data.herName) state.herName = data.herName;
-    if (data.userName) state.userName = data.userName;
-    if (data.birth) state.birth = data.birth;
+    if (typeof data.activeFigureId === 'string') state.activeFigureId = data.activeFigureId || null;
+    if (typeof data.herName === 'string' && data.herName) state.herName = data.herName;
+    if (typeof data.userName === 'string' && data.userName) state.userName = data.userName;
+    if (typeof data.email === 'string' && data.email) {
+      state.email = maskEmail(data.email);
+      state.accounts = [{ email: data.email, name: state.userName, active: true }];
+    }
+    if (typeof data.birth === 'string' && data.birth) state.birth = data.birth;
+    if (typeof data.devicesLoading === 'boolean') state.devicesLoading = data.devicesLoading;
+    const previousFigure = state.activeView === 'device' ? findFigure(state.editingFigureId) : null;
     if (Array.isArray(data.figures)) {
-      // Authoritative device list from the native account receipt; never synthesize an entry.
       state.figures = data.figures.map((f) => ({
         id: String(f.id || f.deviceId || f.device_id || ''),
         name: f.name || state.herName,
+        characterId: resolveCharOfFigure(f),
         wifiSsid: f.wifiSsid || '',
         batteryText: f.batteryText || '',
         battery_pct: typeof f.battery_pct === 'number' ? f.battery_pct : undefined,
-        firmware: f.firmware || '',
+        firmware: (typeof f.firmware === 'string' && f.firmware.trim()) ? f.firmware.trim() : null,
+        serviceReady: typeof f.serviceReady === 'boolean' ? f.serviceReady : null,
         online: f.online === true,
+        reportedOnline: f.reportedOnline === true,
+        demo: f.demo === true,
       }));
+      if (state.activeFigureId && !state.figures.some((f) => f.id === state.activeFigureId)) {
+        state.activeFigureId = null;
+      }
     }
     if (data.pairing && typeof data.pairing === 'object') {
       state.pairing = { ...state.pairing, ...data.pairing };
       state.bleFound = state.pairing.bleConnected === true;
-      // Advance/refresh pairing subpage on real receipts only, and only when something changed
-      // (re-rendering on every 1.5s BLE poll would wipe what the user is typing).
       if (!settingsPage.hidden && state.activeView === 'pair') {
         const pw = state.pairing;
         let nextStep = state.pairStep;
-        if (state.pairStep === 1 && pw.bleConnected) nextStep = 2;
+        if (state.pairStep === 1 && pw.bleConnected) nextStep = (state.pairMode === 'add' && pw.wifiReady) ? 3 : 2;
         if (state.pairStep === 2 && pw.wifiReady && (!pw.pendingSsid || pw.ssid === pw.pendingSsid) && isNative) {
           state.pairing.pendingSsid = '';
           nextStep = 3;
@@ -995,45 +1729,70 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
       else if (typeof data.usage.left_ratio === 'number' && Number.isFinite(data.usage.left_ratio)) state.usage.leftRatio = data.usage.left_ratio;
       if (data.usage.grade === null) state.usage.grade = null;
       else if (data.usage.grade) state.usage.grade = data.usage.grade;
+      else if ('left_ratio' in data.usage) state.usage.grade = null;
+      if (data.usage.byok_config && typeof data.usage.byok_config === 'object') {
+        const cfg = data.usage.byok_config;
+        if (multiProvider && typeof cfg.base_url === 'string') state.usage.byokBaseUrl = cfg.base_url;
+        if (multiProvider && typeof cfg.api_format === 'string' && cfg.api_format) state.usage.byokFormat = cfg.api_format;
+        if (multiProvider && Array.isArray(cfg.models)) state.usage.byokModels = sanitizeModelsList(cfg.models);
+        if (multiProvider && typeof cfg.active_model === 'string') state.usage.byokActiveModel = cfg.active_model;
+        if (typeof cfg.has_key === 'boolean') state.usage.byokHasKey = cfg.has_key;
+      }
     }
     if (data.settings && typeof data.settings.web_search === 'boolean') {
       state.webSearch = data.settings.web_search;
     }
     syncLivingRoom();
-    if (!settingsPage.hidden && state.activeView === 'main') renderMain();
+    if (!settingsPage.hidden && !settingsPage.querySelector('.portrait-dialog[open]')) {
+      if (state.activeView === 'main') renderMain();
+      else if (state.activeView === 'figuresList') openFiguresListSub();
+      else if (state.activeView === 'device' && dialogLayer.hidden && previousFigure) {
+        const current = findFigure(state.editingFigureId);
+        if (!current) closeSubPage();
+        else if (JSON.stringify(previousFigure) !== JSON.stringify(current)) {
+          const position = subOverlay.querySelector('.settings-scroll')?.scrollTop || 0;
+          openDeviceSub(current.id);
+          subOverlay.querySelector('.settings-scroll').scrollTop = position;
+        }
+      }
+    }
   };
 
   function closeAll() {
     clearTimeout(bleTimer);
     clearTimeout(wifiTimer);
+    closeDialog();
     state.activeView = 'main';
     state.editingFigureId = null;
     subOverlay.hidden = true;
+    subOverlay.replaceChildren();
     settingsPage.hidden = true;
-    toggle.focus();
+    toggle?.focus?.();
   }
 
   backBtn.addEventListener('click', closeAll);
   settingsPage.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && !e.defaultPrevented) {
       e.preventDefault();
-      if (!subOverlay.hidden) {
-        if (state.pairMode === 'switchWifi' && state.activeView === 'pair' && state.editingFigureId) {
-          openDeviceSub(state.editingFigureId);
-        } else {
-          closeSubPage();
-        }
+      if (!dialogLayer.hidden) {
+        closeDialog();
+      } else if (!subOverlay.hidden) {
+        if (state.activeView === 'switchAccount') openAccountSub();
+        else if (state.pairMode === 'switchWifi' && state.activeView === 'pair' && state.editingFigureId) openDeviceSub(state.editingFigureId);
+        else if ((state.activeView === 'device' || (state.activeView === 'pair' && state.pairMode === 'add')) && state.figures.length > 1) openFiguresListSub();
+        else closeSubPage();
       } else {
         closeAll();
       }
     }
   });
 
-  dock.querySelector('[data-dock="settings"],[aria-label="设置"]').addEventListener('click', () => {
+  dock?.querySelector('[data-dock="settings"],[aria-label="设置"]')?.addEventListener('click', () => {
     setTimeout(() => {
       renderMain();
       settingsPage.hidden = false;
-      setExpanded(false);
+      setExpanded?.(false);
+      refreshBoundDevices();
       backBtn.focus();
     }, motion.matches ? 0 : 300);
   });

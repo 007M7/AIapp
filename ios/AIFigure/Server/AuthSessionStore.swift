@@ -103,6 +103,11 @@ final class AuthSessionStore: ObservableObject {
     @Published private(set) var usage: AccountUsage?
     @Published private(set) var consents: [String: ConsentItem] = [:]
     @Published private(set) var devices: [DeviceDTO] = []
+    @Published private(set) var devicesLoaded = false
+    @Published private(set) var pairingCode: PairingCodeResponse?
+    @Published private(set) var stickersVersion: String?
+    @Published private(set) var stickers: [StickerDTO] = []
+    @Published private(set) var activeFigureId: String?
     @Published private(set) var activeCharacterId: String
     @Published private(set) var hasXiaojingHistory = false
     @Published private(set) var busy = false
@@ -111,6 +116,7 @@ final class AuthSessionStore: ObservableObject {
     private let api: AccountAPI
     private let keychain = KeychainStore.shared
     private let refresher = TokenRefresher()
+    private var deviceRequest: UUID?
     private var accessToken: String?
     private var refreshToken: String?
 
@@ -118,6 +124,15 @@ final class AuthSessionStore: ObservableObject {
     private static let legacyActiveCharacterKey = "aimeu.activeCharacterId"
     private static func activeCharacterKey(for accountId: String) -> String {
         "aimeu.activeCharacterId.\(accountId)"
+    }
+    private static func characterNameKey(accountId: String, characterId: String) -> String {
+        "aimeu.characterName.\(accountId).\(characterId)"
+    }
+    private static func figureNameKey(accountId: String, deviceId: String) -> String {
+        "aimeu.figureName.\(accountId).\(deviceId)"
+    }
+    private static func activeFigureKey(for accountId: String) -> String {
+        "aimeu.activeFigureId.\(accountId)"
     }
 
     init(api: AccountAPI = AccountAPI()) {
@@ -148,16 +163,107 @@ final class AuthSessionStore: ObservableObject {
     }
     var canSendToActiveCharacter: Bool { !isActiveCharacterReadOnly }
 
-    /// Active character's display name. Legacy accounts stored `her_name = "小鲸"` (or a custom
-    /// name); never leak that onto meu. A custom name still wins for the active character.
+    var activeFigure: DeviceDTO? {
+        if let fid = activeFigureId, let found = devices.first(where: { $0.deviceId == fid }) { return found }
+        return devices.first(where: { $0.online == true }) ?? devices.first
+    }
+
+    /// Independent nickname per bound figure (authoritative cloud `device.name`, local fallback when empty).
+    func displayName(for device: DeviceDTO) -> String {
+        if let raw = device.name?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
+            return raw
+        }
+        if let local = UserDefaults.standard.string(forKey: Self.figureNameKey(accountId: resolvedAccountId, deviceId: device.deviceId))?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !local.isEmpty {
+            return local
+        }
+        return AimeuCharacterRegistry.displayName(AimeuCharacterRegistry.resolvedCharacterId(for: device) ?? AimeuCharacterRegistry.defaultCharacterId)
+    }
+
+    func setFigureDisplayName(_ name: String, for deviceId: String) {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, !deviceId.isEmpty else { return }
+        UserDefaults.standard.set(clean, forKey: Self.figureNameKey(accountId: resolvedAccountId, deviceId: deviceId))
+        objectWillChange.send()
+    }
+
+    func renameDevice(deviceId: String, name: String) async throws {
+        let account = resolvedAccountId
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard account != "local", devices.contains(where: { $0.deviceId == deviceId }) else {
+            throw AccountAPIError.server(code: "device_not_found")
+        }
+        guard (1...10).contains(cleanName.count) else {
+            throw AccountAPIError.server(code: "bad_name")
+        }
+        let request = UUID()
+        deviceRequest = request
+        defer { if deviceRequest == request { deviceRequest = nil } }
+        let updated = try await authorized { token in
+            guard self.resolvedAccountId == account else { throw AccountAPIError.unauthorized }
+            return try await self.api.renameDevice(token: token, deviceId: deviceId, name: cleanName)
+        }
+        guard account == resolvedAccountId, deviceRequest == request else {
+            throw AccountAPIError.server(code: "request_superseded")
+        }
+        applyDeviceList(updated)
+        setFigureDisplayName(cleanName, for: deviceId)
+    }
+
+    func startPairing() async throws -> PairingCodeResponse {
+        let account = resolvedAccountId
+        guard account != "local" else { throw AccountAPIError.unauthorized }
+        let code = try await authorized { token in
+            guard self.resolvedAccountId == account else { throw AccountAPIError.unauthorized }
+            return try await self.api.startPairing(token: token)
+        }
+        guard account == resolvedAccountId else { throw AccountAPIError.unauthorized }
+        pairingCode = code
+        return code
+    }
+
+    func loadStickers() async {
+        let account = resolvedAccountId
+        guard account != "local" else { return }
+        guard let res = try? await authorized({ token in
+            guard self.resolvedAccountId == account else { throw AccountAPIError.unauthorized }
+            return try await self.api.stickers(token: token)
+        }), account == resolvedAccountId else { return }
+        stickersVersion = res.version
+        stickers = res.stickers
+    }
+
+    func setActiveFigure(_ deviceId: String) {
+        guard devices.contains(where: { $0.deviceId == deviceId }) else { return }
+        activeFigureId = deviceId
+        UserDefaults.standard.set(deviceId, forKey: Self.activeFigureKey(for: resolvedAccountId))
+        objectWillChange.send()
+    }
+
+    /// Active character's display name. When multiple figures are bound and the active companion
+    /// is a figure, return the currently selected figure's independent nickname first.
     var herName: String {
+        if activeCharacterId == AimeuCharacterID.xiaojing, let fig = activeFigure {
+            return displayName(for: fig)
+        }
         let fallback = AimeuCharacterRegistry.displayName(activeCharacterId)
+        if let local = UserDefaults.standard.string(forKey: Self.characterNameKey(accountId: resolvedAccountId, characterId: activeCharacterId))?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !local.isEmpty {
+            return local
+        }
         guard let raw = me?.herName?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
             return fallback
         }
         if activeCharacterId == AimeuCharacterID.meu && raw == "小鲸" { return fallback }
         if activeCharacterId == AimeuCharacterID.xiaojing && raw == "meu" { return fallback }
         return raw
+    }
+
+    func setCharacterDisplayName(_ name: String, for characterId: String) {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, AimeuCharacterRegistry.isKnown(characterId) else { return }
+        UserDefaults.standard.set(clean, forKey: Self.characterNameKey(accountId: resolvedAccountId, characterId: characterId))
+        objectWillChange.send()
     }
     var userName: String { me?.userName ?? "" }
 
@@ -168,6 +274,29 @@ final class AuthSessionStore: ObservableObject {
         activeCharacterId = characterId
         UserDefaults.standard.set(characterId, forKey: Self.activeCharacterKey(for: resolvedAccountId))
         return true
+    }
+
+    /// Persist only whether this account last had the figure. The live list alone grants device access.
+    private func applyDeviceList(_ confirmed: [DeviceDTO]) {
+        let account = resolvedAccountId
+        let defaults = UserDefaults.standard
+        let key = "aimeu.lastBound.xiaojing.\(account)"
+        let lastBound = defaults.object(forKey: key) as? Bool
+        let previouslyBound = hasBoundXiaojingDevice || lastBound == true
+        let sameBindings = devicesLoaded && !devices.isEmpty && Set(devices.map(\.deviceId)) == Set(confirmed.map(\.deviceId))
+            && hasBoundXiaojingDevice == confirmed.contains { AimeuCharacterRegistry.resolvedCharacterId(for: $0) == AimeuCharacterID.xiaojing }
+        devices = confirmed
+        devicesLoaded = true
+        let bound = hasBoundXiaojingDevice
+        if account != "local", bound || previouslyBound || lastBound != nil {
+            hasXiaojingHistory = true
+            defaults.set(bound, forKey: key)
+            if previouslyBound && !bound {
+                defaults.set(AimeuCharacterID.meu, forKey: Self.activeCharacterKey(for: account))
+            }
+        }
+        // A charge refresh must not reopen device channels or clear the current chat.
+        if !sameBindings { resolveActiveCharacterAfterDevices() }
     }
 
     private func resolveActiveCharacterAfterDevices() {
@@ -181,6 +310,12 @@ final class AuthSessionStore: ObservableObject {
         )
         activeCharacterId = resolved
         UserDefaults.standard.set(resolved, forKey: accountKey)
+        let savedFig = UserDefaults.standard.string(forKey: Self.activeFigureKey(for: resolvedAccountId))
+        if let savedFig, devices.contains(where: { $0.deviceId == savedFig }) {
+            activeFigureId = savedFig
+        } else {
+            activeFigureId = devices.first(where: { $0.online == true })?.deviceId ?? devices.first?.deviceId
+        }
     }
 
     /// 三项必选同意是否齐全（契约 §3.3：terms / privacy / sensitive）。
@@ -205,10 +340,18 @@ final class AuthSessionStore: ObservableObject {
     func signOut() async {
         await api.logout(accessToken)
         clearSession()
+        AimeuLocalPreferences.clearActiveAccountScope()
+        AimeuBYOKKeychain.shared.resetActiveScope()
         me = nil
         usage = nil
         consents = [:]
+        deviceRequest = nil
         devices = []
+        devicesLoaded = false
+        pairingCode = nil
+        stickersVersion = nil
+        stickers = []
+        activeFigureId = nil
         hasXiaojingHistory = false
         activeCharacterId = AimeuCharacterID.meu
         phase = .signedOut
@@ -216,10 +359,25 @@ final class AuthSessionStore: ObservableObject {
 
     func loadMe() async throws {
         let sheet = try await authorized { try await api.me(token: $0) }
+        if me != nil, me?.accountId != sheet.accountId {
+            deviceRequest = nil
+            devices = []
+            devicesLoaded = false
+            pairingCode = nil
+            stickersVersion = nil
+            stickers = []
+            activeFigureId = nil
+            hasXiaojingHistory = false
+            activeCharacterId = AimeuCharacterID.meu
+        }
         me = sheet
+        let scope = resolvedAccountId
+        AimeuLocalPreferences.setActiveAccount(scope)
+        AimeuBYOKKeychain.shared.setActiveAccount(scope)
         usage = sheet.usage
         await loadConsents()
         await loadDevices()
+        await loadStickers()
         let incomplete = sheet.needsAge || sheet.needsProfile || needsConsent
         phase = incomplete ? .onboarding : .ready
     }
@@ -228,9 +386,50 @@ final class AuthSessionStore: ObservableObject {
         consents = (try? await authorized { try await api.consents(token: $0) }) ?? [:]
     }
 
-    func loadDevices() async {
-        devices = (try? await authorized { try await api.devices(token: $0) }) ?? []
-        resolveActiveCharacterAfterDevices()
+    func loadDevices(passive: Bool = false) async {
+        let account = resolvedAccountId
+        // Opening the battery panel must not supersede binding or unbinding receipts.
+        guard account != "local", !passive || deviceRequest == nil else { return }
+        let request = UUID()
+        deviceRequest = request
+        defer { if deviceRequest == request { deviceRequest = nil } }
+        do {
+            let confirmed = try await authorized { token in
+                guard self.resolvedAccountId == account else { throw AccountAPIError.unauthorized }
+                return try await self.api.devices(token: token)
+            }
+            guard account == resolvedAccountId, deviceRequest == request else { return }
+            applyDeviceList(confirmed)
+        } catch {
+            guard account == resolvedAccountId, deviceRequest == request else { return }
+            // A transport error or malformed list cannot revoke access or trigger a role change.
+            if !devicesLoaded { devicesLoaded = true }
+        }
+    }
+
+    /// Only a confirmed disappearance from the same account's list can complete unbinding.
+    func unbindDevice(deviceId: String) async throws {
+        let account = resolvedAccountId
+        guard account != "local", devices.contains(where: { $0.deviceId == deviceId }) else {
+            throw AccountAPIError.server(code: "device_not_found")
+        }
+        try await authorized { token in
+            guard self.resolvedAccountId == account else { throw AccountAPIError.unauthorized }
+            try await self.api.deleteDevice(token: token, deviceId: deviceId)
+        }
+        guard account == resolvedAccountId else { throw AccountAPIError.unauthorized }
+        let request = UUID()
+        deviceRequest = request
+        defer { if deviceRequest == request { deviceRequest = nil } }
+        let refreshed = try await authorized { token in
+            guard self.resolvedAccountId == account else { throw AccountAPIError.unauthorized }
+            return try await self.api.devices(token: token)
+        }
+        guard account == resolvedAccountId, deviceRequest == request,
+              !refreshed.contains(where: { $0.deviceId == deviceId }) else {
+            throw AccountAPIError.server(code: "device_unconfirmed")
+        }
+        applyDeviceList(refreshed)
     }
 
     // MARK: - 登录
@@ -261,22 +460,32 @@ final class AuthSessionStore: ObservableObject {
 
     // MARK: - Onboarding
 
-    /// 三项必选逐项上报；可选项仅在用户开启时上报 `granted=true`（契约 §3.3 一次一项）。
-    func submitConsents(adaptUse: Bool, evalUse: Bool, trainUse: Bool, textSHA: String) async -> Bool {
-        await perform {
-            for kind in [ConsentKind.terms, .privacy, .sensitive] {
+    func consentMetadata() async throws -> ConsentMetadata {
+        try await api.consentMetadata()
+    }
+
+    /// Retry only missing receipts. Never reuse one document's digest for another.
+    func submitConsents(_ snapshot: ConsentMetadata) async -> Bool {
+        let account = resolvedAccountId
+        return await perform {
+            guard self.phase == .onboarding, self.me != nil, account != "local" else {
+                throw AccountAPIError.unauthorized
+            }
+            let previous = try await self.authorized { try await self.api.consents(token: $0) }
+            for (kind, document) in snapshot.missing(in: previous) {
                 try await self.authorized { token in
-                    try await self.api.submitConsent(token: token, kind: kind, textSHA: textSHA, granted: true)
+                    guard self.resolvedAccountId == account else { throw AccountAPIError.unauthorized }
+                    try await self.api.submitConsent(token: token, kind: kind, document: document)
                 }
             }
-            var optional: [(ConsentKind, Bool)] = [(.adaptUse, adaptUse), (.evalUse, evalUse), (.trainUse, trainUse)]
-            optional = optional.filter { $0.1 }
-            for (kind, granted) in optional {
-                try await self.authorized { token in
-                    try await self.api.submitConsent(token: token, kind: kind, textSHA: textSHA, granted: granted)
-                }
+            let confirmed = try await self.authorized { try await self.api.consents(token: $0) }
+            guard self.resolvedAccountId == account, self.phase == .onboarding else {
+                throw AccountAPIError.unauthorized
             }
-            await self.loadConsents()
+            guard snapshot.missing(in: confirmed).isEmpty else {
+                throw AccountAPIError.server(code: "consent_unconfirmed")
+            }
+            self.consents = confirmed
         }
     }
 
@@ -316,41 +525,108 @@ final class AuthSessionStore: ObservableObject {
         usage = try? await authorized { try await api.usage(token: $0) }
     }
 
-    func loadHistory(cursor: String?, limit: Int = 50) async throws -> HistoryPage {
+    func roleDiary(account: String, character: String, day: String?) async throws -> RoleDiaryDay {
+        let result = try await authorized { token in
+            guard self.phase == .ready, self.resolvedAccountId == account, self.activeCharacterId == character,
+                  day.map(RoleDiaryDay.validDay) ?? true else { throw AccountAPIError.unauthorized }
+            return try await self.api.roleDiary(token: token, characterId: character, day: day)
+        }
+        guard phase == .ready, resolvedAccountId == account, activeCharacterId == character,
+              result.account_id == account, result.character_id == character,
+              RoleDiaryDay.validDay(result.day), day == nil || day == result.day,
+              result.revision >= 0, (0...result.revision).contains(result.read_revision),
+              result.pages.count <= 3, result.pages.isEmpty == (result.revision == 0) else {
+            throw AccountAPIError.server(code: "diary_invalid")
+        }
+        return result
+    }
+
+    func markRoleDiaryRead(account: String, character: String, day: String, revision: Int) async throws {
+        try await authorized { token in
+            guard self.phase == .ready, self.resolvedAccountId == account, self.activeCharacterId == character,
+                  RoleDiaryDay.validDay(day), revision > 0 else { throw AccountAPIError.unauthorized }
+            try await self.api.markRoleDiaryRead(token: token, characterId: character, day: day, revision: revision)
+        }
+    }
+
+    func loadHistory(cursor: String?, limit: Int = 50, direction: String = "backward") async throws -> HistoryPage {
         let active = activeCharacterId
-        let page: HistoryPage
-        do {
-            page = try await authorized { try await api.history(token: $0, cursor: cursor, limit: limit, characterId: active) }
-        } catch AccountAPIError.http(status: 400, code: _) {
-            // Transitional: deployments that predate per-character history reject the extra query.
-            // Recorded as a server gap; the response is still filtered client-side by character_id
-            // below so two characters' memories can never be mixed in the UI.
-            page = try await authorized { try await api.history(token: $0, cursor: cursor, limit: limit) }
+        let account = resolvedAccountId
+        let page = try await authorized {
+            try await api.history(token: $0, cursor: cursor, limit: limit, characterId: active, direction: direction)
         }
         let turns = (page.turns ?? []).filter { turn in
             if let cid = turn.characterId { return cid == active }
             // Legacy turns predate character_id and belong to Xiaojing only — never to meu.
             return active == AimeuCharacterID.xiaojing
         }
+        guard resolvedAccountId == account, activeCharacterId == active else { throw AccountAPIError.unauthorized }
         if active == AimeuCharacterID.xiaojing && !turns.isEmpty && !hasXiaojingHistory {
             hasXiaojingHistory = true
         }
         return HistoryPage(turns: turns, nextCursor: page.nextCursor)
     }
 
+    /// Remote keyword/date search aligned to OpenAPI v2.3.0 (`+08:00` day boundary on server).
+    func searchHistory(query: String?,
+                       day: String?,
+                       from: Double? = nil,
+                       to: Double? = nil,
+                       direction: String = "backward",
+                       cursor: String? = nil,
+                       limit: Int = 50) async throws -> HistoryPage {
+        let active = activeCharacterId
+        let account = resolvedAccountId
+        let qClean = (query ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let dClean = (day ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let page = try await authorized { token in
+            try await api.history(token: token,
+                                  cursor: cursor,
+                                  limit: limit,
+                                  characterId: active,
+                                  direction: direction,
+                                  query: qClean.isEmpty ? nil : qClean,
+                                  from: from,
+                                  to: to,
+                                  day: dClean.isEmpty ? nil : dClean)
+        }
+        guard resolvedAccountId == account, activeCharacterId == active else { throw AccountAPIError.unauthorized }
+        let filtered = (page.turns ?? []).filter { turn in
+            (turn.characterId == nil) ? (active == AimeuCharacterID.xiaojing) : (turn.characterId == active)
+        }
+        return HistoryPage(turns: filtered, nextCursor: page.nextCursor)
+    }
+
     /// Conversation turn. `characterId` is REQUIRED — callers must pass `activeCharacterId`
     /// (or an explicit character) so no request can silently fall back to a default character.
     func talk(text: String, idem: String = UUID().uuidString,
               characterId: String,
-              providerKey: String? = nil) async throws -> TalkReply {
+              providerKey: String? = nil,
+              baseUrl: String? = nil,
+              apiFormat: String? = nil,
+              model: String? = nil,
+              replyToId: String? = nil,
+              stickerId: String? = nil) async throws -> TalkReply {
         if characterId == AimeuCharacterID.xiaojing && !hasBoundXiaojingDevice {
             throw AccountAPIError.http(status: 403, code: "figure_unbound")
         }
+        let account = resolvedAccountId
         let reply = try await authorized { token in
-            try await api.talk(token: token, text: text, idem: idem,
-                               characterId: characterId, providerKey: providerKey)
+            guard account == self.resolvedAccountId, characterId == self.activeCharacterId else {
+                throw AccountAPIError.server(code: "request_superseded")
+            }
+            return try await self.api.talk(token: token,
+                               text: text,
+                               idem: idem,
+                               characterId: characterId,
+                               providerKey: providerKey,
+                               baseUrl: baseUrl,
+                               apiFormat: apiFormat,
+                               model: model,
+                               replyToId: replyToId,
+                               stickerId: stickerId)
         }
-        if let latest = reply.usage { usage = latest }   // talk 响应自带最新 usage
+        if account == resolvedAccountId, let latest = reply.usage { usage = latest }   // talk 响应自带最新 usage
         return reply
     }
 

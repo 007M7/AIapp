@@ -1,4 +1,4 @@
-import { initSettings } from './settings-ui.mjs?v=20261220a';
+import { initSettings } from './settings-ui.mjs?v=20261222p';
 const params = new URLSearchParams(location.search);
 const isEn = params.get('lang') === 'en';
 let activeCharacter = params.get('character') === 'xiaojing' ? 'xiaojing' : 'meu';
@@ -51,9 +51,13 @@ switcher.style.cssText='display:flex;gap:6px;margin-top:6px;align-items:center;'
 const statusContent=status.querySelector('.status-content');
 if(statusContent)statusContent.append(switcher);
 
+let switcherSignature='';
 function renderCharacterSwitcher(data){
   if(data?.characterId==='xiaojing'||data?.characterId==='meu')activeCharacter=data.characterId;
   const unlocked=Array.isArray(data?.unlockedCharacters)?data.unlockedCharacters.filter(id=>id==='meu'||id==='xiaojing'):[];
+  const signature=JSON.stringify([activeCharacter,unlocked,data?.characterNames]);
+  if(signature===switcherSignature)return;
+  switcherSignature=signature;
   if(unlocked.length<=1){
     switcher.hidden=true;
     switcher.replaceChildren();

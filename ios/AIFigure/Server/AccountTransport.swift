@@ -45,12 +45,15 @@ enum AccountAPIError: Error, LocalizedError {
         case "invite_required": return "内测阶段需要有效的邀请码"
         case "email_retired": return "该邮箱已注销，暂不支持重新注册"
         case "account_unavailable", "account_restricted": return "账号当前受限，无法操作"
+        case "request_superseded": return "当前设置已变化，请重试"
+        case "consent_unconfirmed": return "协议确认尚未完成，请重试"
+        case "consent_meta_unavailable": return "暂时无法获取最新条款，请稍后重试"
         case "consent_required": return "请先同意服务协议与隐私政策"
         case "adult_only": return "当前账号年龄段暂不支持开启该功能"
         case "age_locked": return "已登记的未成年年龄段暂不支持修改为成年"
         case "rate_limited": return "操作过于频繁，请稍后再试"
         case "quota_exceeded": return "今日对话额度已用完，明天再来或切换自带 API Key"
-        case "bad_provider_key": return "API Key 格式不正确（需以 sk- 开头）"
+        case "bad_provider_key": return "请检查 DeepSeek Key 格式"
         case "byok_invalid": return "你的 API Key 无效或已失效"
         case "byok_insufficient": return "你的 API Key 余额不足"
         case "byok_rate_limited": return "你的 API Key 请求过于频繁"
@@ -59,11 +62,28 @@ enum AccountAPIError: Error, LocalizedError {
         case "idem_conflict": return "该消息已发送过"
         case "bad_name": return "名字不可用，请换一个（1–10 字）"
         case "bad_setting": return "该设置项不支持修改"
+        case "bad_query": return "查询参数不受支持，请更新后重试"
+        case "bad_order": return "排序参数冲突，请重试"
+        case "bad_day": return "日期格式不正确"
+        case "bad_revision": return "日记版本参数不正确"
+        case "bad_character": return "角色标识不正确"
+        case "bad_sticker": return "表情标识不可用"
+        case "bad_reply": return "引用消息标识不正确"
+        case "bad_text": return "请输入消息内容或选择表情"
+        case "bad_provider": return "暂不支持该模型提供方"
         case "bad_limit", "bad_cursor", "bad_range": return "请求参数不正确"
+        case "export_invalidated": return "导出文件已因遗忘、重置或全账号清除作废，请重新申请导出"
+        case "export_unavailable": return "记忆库暂不可核验，请稍后重试"
         case "export_used", "export_expired": return "导出链接已失效，请重新申请"
+        case "diary_unavailable": return "角色日记暂不可用，请稍后重试"
+        case "deletion_pending": return "账号正在注销冷静期中，暂不可发起新对话"
+        case "deletion_invalidated": return "历史清空已使该次操作失效，请重新发送"
         case "already_deleting": return "已在注销冷静期中"
         case "not_pending": return "当前没有待撤销的注销申请"
         case "figure_unbound": return "小鲸手办已解绑，历史记录保持只读；重新绑定后恢复聊天"
+        case "device_unconfirmed": return "解绑尚未确认，请刷新手办列表"
+        case "device_not_found": return "该手办已不在当前账号名下"
+        case "delete_scope_unsupported": return "服务端暂未开启按角色清空手机记录，原记录已保留"
         default:
             if let s = status, s >= 500 { return "服务器开小差了（\(s)）" }
             if let c { return "操作失败（\(c)）" }
@@ -163,6 +183,11 @@ final class AccountTransport: NSObject, URLSessionDelegate {
         try await sendRaw(path, method: "POST", query: [:], body: try Self.encode(body), token: token, extraHeaders: [:])
     }
 
+    @discardableResult
+    func deleteNoContent(_ path: String, token: String? = nil) async throws -> Data {
+        try await sendRaw(path, method: "DELETE", query: [:], body: nil, token: token, extraHeaders: [:])
+    }
+
     private func send<T: Decodable>(_ path: String, method: String, query: [String: String], body: Data?,
                                     token: String?, extraHeaders: [String: String], as: T.Type) async throws -> T {
         let data = try await sendRaw(path, method: method, query: query, body: body, token: token, extraHeaders: extraHeaders)
@@ -201,9 +226,14 @@ final class AccountTransport: NSObject, URLSessionDelegate {
         guard let http = response as? HTTPURLResponse else { throw AccountAPIError.network(URLError(.badServerResponse)) }
 
         if (200..<300).contains(http.statusCode) { return data }
-        if http.statusCode == 401 { throw AccountAPIError.unauthorized }
-
         let code = (try? JSONDecoder().decode(ErrorEnvelope.self, from: data))?.error
+        if http.statusCode == 401 {
+            if let code, !code.isEmpty, code != "unauthorized", code != "bad_refresh" {
+                throw AccountAPIError.http(status: 401, code: code)
+            }
+            throw AccountAPIError.unauthorized
+        }
+
         throw AccountAPIError.http(status: http.statusCode, code: code)
     }
 

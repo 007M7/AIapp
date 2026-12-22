@@ -73,6 +73,95 @@ struct ConsentItem: Decodable {
     let at: Double?
 }
 
+/// Only the three current documents can be signed. Ignore any legacy hash allowlist.
+struct ConsentMetadata: Decodable, Equatable {
+    struct Document: Decodable, Equatable {
+        let version: String
+        let textSHA: String
+        let text: String?
+
+        enum CodingKeys: String, CodingKey { case version, textSHA = "text_sha", text }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            version = try c.decode(String.self, forKey: .version)
+            textSHA = try c.decode(String.self, forKey: .textSHA)
+            text = try c.decodeIfPresent(String.self, forKey: .text)
+            guard !version.isEmpty, version == version.trimmingCharacters(in: .whitespacesAndNewlines),
+                  textSHA.utf8.count == 64,
+                  textSHA.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
+                throw AccountAPIError.server(code: "consent_meta_unavailable")
+            }
+        }
+    }
+
+    let terms, privacy, sensitive: Document
+    var required: [(ConsentKind, Document)] {
+        [(.terms, terms), (.privacy, privacy), (.sensitive, sensitive)]
+    }
+
+    func missing(in receipts: [String: ConsentItem]) -> [(ConsentKind, Document)] {
+        required.filter { kind, document in
+            let receipt = receipts[kind.rawValue]
+            return receipt?.granted != true || receipt?.version != document.version
+        }
+    }
+
+    enum CodingKeys: String, CodingKey { case documents, consents, terms, privacy, sensitive }
+    init(from decoder: Decoder) throws {
+        let root = try decoder.container(keyedBy: CodingKeys.self)
+        let c: KeyedDecodingContainer<CodingKeys>
+        if root.contains(.documents) {
+            c = try root.nestedContainer(keyedBy: CodingKeys.self, forKey: .documents)
+        } else if root.contains(.consents) {
+            c = try root.nestedContainer(keyedBy: CodingKeys.self, forKey: .consents)
+        } else {
+            c = root
+        }
+        terms = try c.decode(Document.self, forKey: .terms)
+        privacy = try c.decode(Document.self, forKey: .privacy)
+        sensitive = try c.decode(Document.self, forKey: .sensitive)
+    }
+}
+
+/// D7 has only a role-diary GET and an acknowledgement. Personal notes have no wire model.
+struct RoleDiaryDay: Decodable {
+    struct Page: Decodable {
+        let id: String?
+        let slot: String
+        let text: String
+        let at: Int?
+        let source: String?
+
+        var webValue: [String: Any] {
+            var dict: [String: Any] = ["slot": slot, "text": text]
+            if let id { dict["id"] = id }
+            if let at { dict["at"] = at }
+            if let source { dict["source"] = source }
+            return dict
+        }
+    }
+    let account_id: String
+    let character_id: String
+    let day: String
+    let revision: Int
+    let read_revision: Int
+    let pages: [Page]
+
+    static func validDay(_ day: String) -> Bool {
+        guard day.utf8.count == 10, day.range(of: #"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"#, options: .regularExpression) != nil else { return false }
+        let parts = day.split(separator: "-").compactMap { Int($0) }
+        return parts.count == 3 && DateComponents(year: parts[0], month: parts[1], day: parts[2])
+            .isValidDate(in: Calendar(identifier: .gregorian))
+    }
+
+    var webValue: [String: Any] {
+        ["account_id": account_id, "character_id": character_id, "day": day,
+         "revision": revision, "read_revision": read_revision,
+         "pages": pages.map(\.webValue)]
+    }
+}
+
 struct ConsentsResponse: Decodable { let consents: [String: ConsentItem]? }
 
 struct DeviceDTO: Decodable, Identifiable {
@@ -86,8 +175,18 @@ struct DeviceDTO: Decodable, Identifiable {
     let online: Bool?
     let serviceReady: Bool?
     let batteryPct: Double?
+    let firmware: String?
 
     var id: String { deviceId }
+
+    /// Prefer a fresh reading from this exact board, then its online account receipt.
+    func batteryReading(liveDeviceID: String?, livePercent: Double?) -> Double? {
+        if !deviceId.isEmpty, liveDeviceID == deviceId, let value = livePercent,
+           value.isFinite, value >= 0, value <= 100 { return value }
+        guard online == true, let value = batteryPct, value.isFinite,
+              value >= 0, value <= 100 else { return nil }
+        return value
+    }
 
     enum CodingKeys: String, CodingKey {
         case deviceId = "device_id"
@@ -98,10 +197,56 @@ struct DeviceDTO: Decodable, Identifiable {
         case online
         case serviceReady = "service_ready"
         case batteryPct = "battery_pct"
+        case firmware
     }
 }
 
-struct DevicesResponse: Decodable { let devices: [DeviceDTO]? }
+struct DevicesResponse: Decodable { let devices: [DeviceDTO] }
+
+struct PairingCodeResponse: Decodable {
+    let code: String
+    let expiresAt: Int
+
+    enum CodingKeys: String, CodingKey {
+        case code
+        case expiresAt = "expires_at"
+    }
+}
+
+struct StickerDTO: Decodable, Identifiable, Equatable {
+    let stickerId: String
+    let label: String
+    let category: String
+    let assetPath: String
+    let enabled: Bool
+    let updatedAt: Int
+
+    var id: String { stickerId }
+
+    var webValue: [String: Any] {
+        [
+            "sticker_id": stickerId,
+            "label": label,
+            "category": category,
+            "asset_path": assetPath,
+            "enabled": enabled,
+            "updated_at": updatedAt,
+        ]
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case stickerId = "sticker_id"
+        case label, category
+        case assetPath = "asset_path"
+        case enabled
+        case updatedAt = "updated_at"
+    }
+}
+
+struct StickersResponse: Decodable {
+    let version: String
+    let stickers: [StickerDTO]
+}
 
 struct TalkReply: Decodable {
     let turnId: String
@@ -111,6 +256,9 @@ struct TalkReply: Decodable {
     let characterId: String?
     let usage: AccountUsage?
     let byok: Bool?
+    let twoHourDue: Bool?
+    let sessionStartLabel: Bool?
+    let dependencyHint: Bool?
 
     enum CodingKeys: String, CodingKey {
         case turnId = "turn_id"
@@ -118,6 +266,9 @@ struct TalkReply: Decodable {
         case at, source
         case characterId = "character_id"
         case usage, byok
+        case twoHourDue = "two_hour_due"
+        case sessionStartLabel = "session_start_label"
+        case dependencyHint = "dependency_hint"
     }
 }
 
@@ -131,8 +282,15 @@ struct TurnDTO: Decodable, Identifiable {
     let source: String?      // app_text | board_voice
     let byok: Bool?
     let characterId: String?
+    let msgType: String?
+    let replyToId: String?
+    let stickerId: String?
+    let hasUserAudio: Bool?
+    let hasAssistantAudio: Bool?
 
     var id: String { turnId }
+    var hasUserAudioFlag: Bool { hasUserAudio ?? false }
+    var hasAssistantAudioFlag: Bool { hasAssistantAudio ?? false }
 
     enum CodingKeys: String, CodingKey {
         case turnId = "turn_id"
@@ -141,6 +299,11 @@ struct TurnDTO: Decodable, Identifiable {
         case assistantText = "assistant_text"
         case status, source, byok
         case characterId = "character_id"
+        case msgType = "msg_type"
+        case replyToId = "reply_to_id"
+        case stickerId = "sticker_id"
+        case hasUserAudio = "has_user_audio"
+        case hasAssistantAudio = "has_assistant_audio"
     }
 }
 
@@ -161,17 +324,33 @@ struct DataJob: Decodable, Identifiable {
     let createdAt: Double?
     let doneAt: Double?
     let download: String?
+    let characterId: String?
+    let covers: String?
+    let scope: String?
 
     enum CodingKeys: String, CodingKey {
         case id, kind, state
         case createdAt = "created_at"
         case doneAt = "done_at"
         case download
+        case characterId = "character_id"
+        case covers, scope
     }
 }
 
 struct DataJobsResponse: Decodable { let jobs: [DataJob]? }
-struct JobAccepted: Decodable { let jobId: String?; enum CodingKeys: String, CodingKey { case jobId = "job_id" } }
+struct JobAccepted: Decodable {
+    let jobId: String?
+    let characterId: String?
+    let covers: String?
+    let scope: String?
+
+    enum CodingKeys: String, CodingKey {
+        case jobId = "job_id"
+        case characterId = "character_id"
+        case covers, scope
+    }
+}
 struct OkResponse: Decodable { let ok: Bool? }
 struct DeleteAfterResponse: Decodable { let deleteAfter: Double?; enum CodingKeys: String, CodingKey { case deleteAfter = "delete_after" } }
 struct InviteCheckResponse: Decodable { let valid: Bool? }
@@ -208,12 +387,39 @@ enum ConsentKind: String {
 
 // MARK: - 端点封装（真值对齐版）
 
+/// D1. Both the validation endpoint and chat use the same release policy.
+/// Only a dedicated future build may carry additional provider routing information.
+enum AimeuProviderPolicy {
+    #if AIMEU_MULTI_PROVIDER
+    static let customRouting = true
+    #else
+    static let customRouting = false
+    #endif
+
+    static func validKey(_ value: String) -> Bool {
+        if customRouting { return value.count >= 6 }
+        return value.range(of: #"^sk-[A-Za-z0-9]{20,100}$"#, options: .regularExpression) != nil
+            && !value.contains(where: { $0.isWhitespace })
+    }
+
+    static func headers(key: String?, baseUrl: String?, apiFormat: String?, model: String?) throws -> [String: String] {
+        guard let key, !key.isEmpty else { return [:] }
+        guard validKey(key) else { throw AccountAPIError.server(code: "bad_provider_key") }
+        var headers = ["X-Provider-Key": key]
+        #if AIMEU_MULTI_PROVIDER
+        if let baseUrl, !baseUrl.isEmpty { headers["X-Provider-Base-URL"] = baseUrl }
+        if let apiFormat, !apiFormat.isEmpty { headers["X-Provider-Format"] = apiFormat }
+        if let model, !model.isEmpty { headers["X-Provider-Model"] = model }
+        #endif
+        return headers
+    }
+}
+
 struct AccountAPI {
     let transport: AccountTransport
 
     /// 默认角色：meu（meu-first）；小鲸只在绑定对应手办后解锁，具体角色由调用方显式传入。
     static let defaultCharacterId = AimeuCharacterRegistry.defaultCharacterId
-    static let consentVersion = "2026-12-05"
 
     init(transport: AccountTransport = .shared) { self.transport = transport }
 
@@ -252,16 +458,61 @@ struct AccountAPI {
         try await transport.get("/api/v1/me", token: token, as: AccountMe.self)
     }
 
-    func patchMe(token: String, userName: String?, herName: String?) async throws -> AccountMe {
+    func patchMe(token: String, userName: String?, herName: String?, characterId: String? = nil) async throws -> AccountMe {
         var body: [String: String] = [:]
         if let userName { body["user_name"] = userName }
         if let herName { body["her_name"] = herName }
+        let cid = (characterId ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if herName != nil, !cid.isEmpty {
+            var scopedBody = body
+            scopedBody["character_id"] = cid
+            do {
+                return try await transport.patch("/api/v1/me", body: scopedBody, token: token, as: AccountMe.self)
+            } catch AccountAPIError.http(status: 400, code: _) {
+                // Transitional fallback for deployments that reject character_id on PATCH /me.
+                return try await transport.patch("/api/v1/me", body: body, token: token, as: AccountMe.self)
+            }
+        }
         return try await transport.patch("/api/v1/me", body: body, token: token, as: AccountMe.self)
     }
 
     func devices(token: String) async throws -> [DeviceDTO] {
         let r: DevicesResponse = try await transport.get("/api/v1/devices", token: token, as: DevicesResponse.self)
-        return r.devices ?? []
+        return r.devices
+    }
+
+    func startPairing(token: String) async throws -> PairingCodeResponse {
+        try await transport.post("/api/v1/devices/pairing", body: EmptyBody(), token: token, as: PairingCodeResponse.self)
+    }
+
+    func renameDevice(token: String, deviceId: String, name: String) async throws -> [DeviceDTO] {
+        let cleanId = deviceId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanId.isEmpty, !cleanId.contains("/"),
+              let encoded = cleanId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
+            throw AccountAPIError.invalidURL
+        }
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (1...10).contains(cleanName.count) else {
+            throw AccountAPIError.server(code: "bad_name")
+        }
+        let r: DevicesResponse = try await transport.patch("/api/v1/devices/\(encoded)",
+                                                           body: ["name": cleanName],
+                                                           token: token,
+                                                           as: DevicesResponse.self)
+        return r.devices
+    }
+
+    func stickers(token: String) async throws -> StickersResponse {
+        try await transport.get("/api/v1/stickers", token: token, as: StickersResponse.self)
+    }
+
+    func deleteDevice(token: String, deviceId: String) async throws {
+        let clean = deviceId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, !clean.contains("/"),
+              let encoded = clean.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
+            throw AccountAPIError.invalidURL
+        }
+        try await transport.deleteNoContent("/api/v1/devices/\(encoded)", token: token)
     }
 
     func usage(token: String) async throws -> AccountUsage {
@@ -279,12 +530,16 @@ struct AccountAPI {
         return r.consents ?? [:]
     }
 
-    func submitConsent(token: String, kind: ConsentKind, textSHA: String, granted: Bool) async throws {
+    func consentMetadata() async throws -> ConsentMetadata {
+        try await transport.get("/api/v1/auth/consent-meta", as: ConsentMetadata.self)
+    }
+
+    func submitConsent(token: String, kind: ConsentKind, document: ConsentMetadata.Document) async throws {
         struct Body: Encodable {
             let kind: String, version: String, text_sha: String, granted: Bool, client: String
         }
-        let body = Body(kind: kind.rawValue, version: Self.consentVersion,
-                        text_sha: textSHA, granted: granted, client: "ios")
+        let body = Body(kind: kind.rawValue, version: document.version,
+                        text_sha: document.textSHA, granted: true, client: "ios")
         try await transport.postNoContent("/api/v1/consents", body: body, token: token)
     }
 
@@ -298,25 +553,97 @@ struct AccountAPI {
 
     func talk(token: String, text: String, idem: String,
               characterId: String,
-              providerKey: String? = nil) async throws -> TalkReply {
+              providerKey: String? = nil,
+              baseUrl: String? = nil,
+              apiFormat: String? = nil,
+              model: String? = nil,
+              replyToId: String? = nil,
+              stickerId: String? = nil) async throws -> TalkReply {
         let body: [String: String] = ["text": text, "idem": idem, "character_id": characterId]
-        var headers: [String: String] = [:]
-        if let providerKey, !providerKey.isEmpty { headers["X-Provider-Key"] = providerKey }  // D-284
+        let headers = try AimeuProviderPolicy.headers(key: providerKey, baseUrl: baseUrl, apiFormat: apiFormat, model: model)
+        let replyClean = (replyToId ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let stickerClean = (stickerId ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !replyClean.isEmpty || !stickerClean.isEmpty {
+            var extended = body
+            if !replyClean.isEmpty { extended["reply_to_id"] = replyClean }
+            if !stickerClean.isEmpty { extended["sticker_id"] = stickerClean }
+            return try await transport.post("/api/v1/talk", body: extended, token: token,
+                                            extraHeaders: headers, as: TalkReply.self)
+        }
         return try await transport.post("/api/v1/talk", body: body, token: token,
                                         extraHeaders: headers, as: TalkReply.self)
     }
 
-    func byokCheck(token: String, providerKey: String) async throws -> BYOKCheck {
-        try await transport.post("/api/v1/byok/check", body: EmptyBody(), token: token,
-                                 extraHeaders: ["X-Provider-Key": providerKey], as: BYOKCheck.self)
+    func byokCheck(token: String,
+                   providerKey: String,
+                   baseUrl: String? = nil,
+                   apiFormat: String? = nil,
+                   model: String? = nil) async throws -> BYOKCheck {
+        let headers = try AimeuProviderPolicy.headers(key: providerKey, baseUrl: baseUrl, apiFormat: apiFormat, model: model)
+        return try await transport.post("/api/v1/byok/check", body: EmptyBody(), token: token,
+                                        extraHeaders: headers, as: BYOKCheck.self)
+    }
+
+    // MARK: 角色日记
+
+    func roleDiary(token: String, characterId: String, day: String?) async throws -> RoleDiaryDay {
+        var q = ["character_id": characterId]
+        if let day { q["day"] = day } // Omit to ask for the authoritative +08:00 05:00 business day.
+        return try await transport.get("/api/v1/diary", query: q, token: token, as: RoleDiaryDay.self)
+    }
+
+    func markRoleDiaryRead(token: String, characterId: String, day: String, revision: Int) async throws {
+        struct Body: Encodable { let character_id: String, day: String, revision: Int }
+        let result = try await transport.post("/api/v1/diary/read",
+            body: Body(character_id: characterId, day: day, revision: revision),
+            token: token, as: OkResponse.self)
+        guard result.ok == true else { throw AccountAPIError.server(code: "diary_unconfirmed") }
     }
 
     // MARK: 记录
 
-    func history(token: String, cursor: String?, limit: Int = 50, characterId: String? = nil) async throws -> HistoryPage {
+    func history(token: String,
+                 cursor: String?,
+                 limit: Int = 50,
+                 characterId: String? = nil,
+                 direction: String? = nil,
+                 query: String? = nil,
+                 from: Double? = nil,
+                 to: Double? = nil,
+                 day: String? = nil) async throws -> HistoryPage {
         var q: [String: String] = ["limit": String(min(max(limit, 1), 100))]
         if let cursor, !cursor.isEmpty { q["cursor"] = cursor }
         if let characterId, !characterId.isEmpty { q["character_id"] = characterId }
+        if let direction, !direction.isEmpty {
+            guard direction == "backward" || direction == "forward" else {
+                throw AccountAPIError.server(code: "bad_order")
+            }
+            q["direction"] = direction
+        }
+        if let query {
+            let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                guard trimmed.count <= 100 else { throw AccountAPIError.server(code: "bad_query") }
+                q["q"] = trimmed
+            }
+        }
+        let dayClean = (day ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasRange = (from != nil || to != nil)
+        if !dayClean.isEmpty && hasRange {
+            throw AccountAPIError.server(code: "bad_range")
+        }
+        if hasRange {
+            guard let from, let to, from.isFinite, to.isFinite, from <= to else {
+                throw AccountAPIError.server(code: "bad_range")
+            }
+            q["from"] = String(from)
+            q["to"] = String(to)
+        } else if !dayClean.isEmpty {
+            guard RoleDiaryDay.validDay(dayClean) else {
+                throw AccountAPIError.server(code: "bad_range")
+            }
+            q["day"] = dayClean
+        }
         return try await transport.get("/api/v1/history", query: q, token: token, as: HistoryPage.self)
     }
 
@@ -333,13 +660,39 @@ struct AccountAPI {
         return r.jobs ?? []
     }
 
-    func deleteHistory(token: String, all: Bool, characterId: String? = nil) async throws -> String? {
-        struct DeleteHistoryBody: Encodable {
+    func deleteHistory(token: String, all: Bool, characterId: String? = nil, scope: String? = "app_phone") async throws -> String? {
+        struct DeleteHistoryAllBody: Encodable {
             let all: Bool
-            let character_id: String?
+            let character_id: String
+            let scope: String
         }
         let cid = (characterId ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let body = DeleteHistoryBody(all: all, character_id: cid.isEmpty ? nil : cid)
+        let scp = (scope ?? "app_phone").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard all, !cid.isEmpty, scp == "app_phone" else {
+            throw AccountAPIError.server(code: "delete_scope_unsupported")
+        }
+        let body = DeleteHistoryAllBody(all: true, character_id: cid, scope: scp)
+        let r: JobAccepted = try await transport.post("/api/v1/history/delete", body: body,
+                                                      token: token, as: JobAccepted.self)
+        return r.jobId
+    }
+
+    func deleteHistory(token: String, from: Double, to: Double, characterId: String, scope: String = "app_phone") async throws -> String? {
+        struct DeleteHistoryRangeBody: Encodable {
+            let from: Double
+            let to: Double
+            let character_id: String
+            let scope: String
+        }
+        let cid = characterId.trimmingCharacters(in: .whitespacesAndNewlines)
+        let scp = scope.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cid.isEmpty, scp == "app_phone" else {
+            throw AccountAPIError.server(code: "delete_scope_unsupported")
+        }
+        guard from.isFinite, to.isFinite, from <= to else {
+            throw AccountAPIError.server(code: "bad_range")
+        }
+        let body = DeleteHistoryRangeBody(from: from, to: to, character_id: cid, scope: scp)
         let r: JobAccepted = try await transport.post("/api/v1/history/delete", body: body,
                                                       token: token, as: JobAccepted.self)
         return r.jobId

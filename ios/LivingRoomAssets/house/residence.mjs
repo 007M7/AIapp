@@ -6,9 +6,9 @@ import {mountControls,icon} from './controls.mjs'
 import {initDiary} from '../diary-ui.mjs?v=20261220d'
 import {mountShelf} from '../room-v2/house-shelf.mjs'
 import {mountDiaryCards} from '../room-v2/house-cards.mjs'
-import {normalizeDiaryDay} from '../core/diary-day-adapter.mjs'
-import '../dock.js?v=20261220d'
-import '../chat-preview.js?v=20261220d'
+import {createRoleDiary} from '../core/diary-day-adapter.mjs'
+import '../dock.js?v=20261222p'
+import '../chat-preview.js?v=20261222p'
 
 const $=key=>document.querySelector(key)
 const stage=$('.stage'),plane=$('#stage-plane'),picker=$('.space-picker')
@@ -38,11 +38,20 @@ const initialScene=(!native&&params.has('scene'))?normalizeSceneMode(params.get(
 let lastSlot=scheduleSlotForMinute(startMinute)
 const assist=()=>motion.matches||prefs.reduced
 const names={meu:'meu',xiaojing:'小鲸'}
-const books=new Map()
+const roleDiary=native?createRoleDiary({
+  post(type,fields){
+    const port=window.webkit?.messageHandlers?.pilot
+    if(!port)return false
+    port.postMessage({type,...fields})
+    return true
+  },
+  onChange(day,changed){diary.roleChanged(day,changed)}
+}):null
+if(roleDiary)window.receiveDiaryResult=result=>roleDiary.finish(result)
 const person={accountId:native?String(params.get('account')||'device'):dual?'art-pair':'art-guest',characterId:initialCharacter,
   unlockedCharacters:native?(initialCharacter==='xiaojing'?['meu','xiaojing']:['meu']):dual?['meu','xiaojing']:['meu'],name:names[initialCharacter],
   readOnly:dual&&params.get('history')==='1'&&initialCharacter==='xiaojing',
-  revision:day=>books.get(day)?.revision,pages:day=>books.get(day)?.book.pages}
+  roleDiary,revision:day=>roleDiary?.get(day)?.revision,pages:day=>roleDiary?.get(day)?.pages}
 const start={
  characterId:initialCharacter,
  sceneMode:initialScene,
@@ -154,7 +163,7 @@ function chooseCharacter(characterId,readOnly=false){
  if(!person.unlockedCharacters.includes(characterId))return
  if(!$('#diary-panel').hidden||$('.shelf-photo')?.open)return
  const changed=characterId!==person.characterId
- if(changed)books.clear()
+ if(changed)roleDiary?.reset()
  person.characterId=characterId
  person.readOnly=!!readOnly
  if(changed){fold();leaveShelf();diary.switchUser()}
@@ -203,6 +212,7 @@ const watch=new MutationObserver(active)
 watch.observe(stage.querySelector('.chat-preview'),{attributes:true,attributeFilter:['hidden']})
 function updateTime(reopened=false){
  if(document.hidden)return
+ roleDiary?.refresh(reopened)
  const patch={}
  if(native||prefs.auto){
    const nowMin=today()
@@ -309,25 +319,27 @@ if(!native){
    const cid=data.characterId==='xiaojing'&&unlocked.includes('xiaojing')?'xiaojing':'meu'
    names.meu=data.characterNames?.meu||'meu';names.xiaojing=data.characterNames?.xiaojing||'小鲸'
    if(data.herName)names[cid]=String(data.herName)
-   if(previous!==account){books.clear();diary.switchUser()}
-   if(person.characterId!==cid||previous!==account)chooseCharacter(cid,data.readOnly)
-   if(data.diaryDay){
-     const d=data.diaryDay
-     if(d.day&&(!d.character_id||d.character_id===cid)&&(!d.account_id||String(d.account_id)===account)){
-       const model=normalizeDiaryDay(d,{day:d.day,accountId:account,characterId:cid})
-       if(model.ok&&model.revision>(books.get(d.day)?.revision||0)){books.set(d.day,model);diary.refreshBadge()}
-     }
+   if(previous!==account||person.characterId!==cid){
+     roleDiary.reset()
+     diary.switchUser()
+     if(person.characterId!==cid)$('.shelf-photo')?.close?.()
    }
+   if(person.characterId!==cid||previous!==account||!!data.readOnly!==person.readOnly)chooseCharacter(cid,data.readOnly)
+   roleDiary.bind(account,cid)
+   if(data.diaryDay)roleDiary.accept(data.diaryDay)
    if(data.environment?.weather){
      set({weather:normalizeWeather(data.environment.weather),holiday:festivalForDate(),minute:today()})
    }
    if(data.characterId==='xiaojing'&&cid!=='xiaojing')return
-   receive?.(data);$('.friend-name').textContent=names[cid]
+   receive?.(data)
+   $('.friend-name').textContent=names[cid]
+   $('.status-avatar img').alt=names[cid]
+   $('.status-avatar').title=names[cid]
  }
 }
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!e.defaultPrevented&&!document.body.classList.contains('inside'))fold()
 })
 window.addEventListener('pagehide',e=>{
- if(!e.persisted){clearInterval(clock);watch.disconnect();tiltSensor(false);stageRenderer.destroy()}
+ if(!e.persisted){clearInterval(clock);roleDiary?.reset();watch.disconnect();tiltSensor(false);stageRenderer.destroy()}
 })

@@ -8,22 +8,45 @@ body.abode[data-light="night"],body.abode.bed-dark{--ink:#e8ecfb;--caption:#b6c2
 .abode .phone>.stage>.room-wide{inset:0;transform:none;z-index:2}
 .abode :is(.figure-status, .dock,.space-picker) [hidden],.abode .house-settings[hidden],.abode .panel-shade[hidden],.abode .house-note[hidden],.abode .stage:not([data-scene="room"]) .room-wide,.abode .stage.at-shelf .space-picker,.abode .figure-status.is-collapsed .status-content{display:none!important}
 .abode .stage:not([data-character="xiaojing"]) .dock .rug-whale-icon,.abode .stage[data-character="xiaojing"] .dock .meu-mark{display:none!important}
-.abode .r14-room .figure-status{top:max(17px,calc(env(safe-area-inset-top,0px) + 8px));left:max(16px,env(safe-area-inset-left,0px));align-items:flex-start;gap:7px}
-.abode .status-avatar{width:44px;height:44px;border:2px solid #ffffffed;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 1px 2px #16345626,0 3px 12px #1a345729;transition:transform .25s}
-.abode .status-avatar:active,.abode .space-picker:active{transform:scale(.94)}
-.abode .figure-status:not(.is-collapsed) .status-content{max-width:50vw;min-width:0;display:flex;gap:6px;flex-direction:column;align-items:flex-start;padding:10px 12px;border-radius:17px;background:#fffffff2;box-shadow:0 8px 24px #20375c30;color:#253951}
-.abode .friend-name{font-weight:650;font-size:15px;line-height:22px}
-.abode .character-switcher:not([hidden]){margin:0!important}
-.abode .character-switcher .character-switch-btn{min-width:46px;font-size:13px!important;padding:6px 10px!important;box-shadow:none}
-.abode .status-avatar img{object-position:center}
-.abode .stage[data-character="xiaojing"] .status-avatar img{transform:scale(2.08) translate(0,21%)}
+/* The companion belongs to the room. The small battery belongs to the selected figure. */
+.abode .r14-room .figure-status{top:max(17px,calc(env(safe-area-inset-top,0px) + 8px));left:max(16px,env(safe-area-inset-left,0px));align-items:flex-start;gap:0;max-width:calc(100% - 32px)}
+.abode .stage.s6-stage[data-character="meu"] .figure-status{display:flex!important}
+.abode .figure-status .status-avatar{position:relative;display:inline-flex;align-items:center;gap:7px;overflow:visible;width:auto;height:44px;min-width:44px;color:#16385e;border:0;outline-offset:4px;box-shadow:none;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s}
+.abode .status-avatar:active,.abode .space-picker:active{transform:scale(.95)}
+.abode .companion-portrait{position:relative;z-index:1;display:block;flex:none;overflow:hidden;width:44px;height:44px;border-radius:50%;border:2px solid #fffffff2;background:#eff6ff;box-shadow:0 1px 2px #16345626,0 3px 12px #1a345729}
+.abode .companion-portrait img{object-position:center}
+.abode .stage[data-character="xiaojing"] .status-avatar img{transform:scale(2.08) translate(0,10%)}
+.abode .battery-badge{display:flex;align-items:center;gap:7px;padding:7px 10px 7px 9px;background:#ffffffe8;color:#203c5c;box-shadow:0 2px 9px #223c631a,inset 0 0 0 1px #ffffffdf;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:20px;font:630 13px/16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.abode .battery-case{position:relative;display:block;width:21px;height:12px;border-radius:4px;border:1.4px solid #45617c;padding:1.4px}
+.abode .battery-case::after{content:"";position:absolute;width:2px;height:5px;left:calc(100% + 2px);top:50%;transform:translateY(-50%);border-radius:0 2px 2px 0;background:#526a81}
+.abode .battery-case i{display:block;background:#ef696e;border-radius:1.5px;height:100%;width:var(--level,0%)}
+.abode .battery-badge[data-state="low"]{color:#b51d37;background:#fff4f6}
+.abode .battery-badge[data-state="low"] .battery-case i{background:#d53049}
+.abode .battery-badge:is([data-state="unknown"],[data-state="offline"]){color:#4c6076}
+.abode .battery-badge[data-state="offline"] .battery-case::before{content:"";display:block;position:absolute;top:4px;left:1px;width:16px;height:1.4px;transform:rotate(-34deg);background:#526a81;box-shadow:0 0 0 1px white}
+.abode .figure-status:not(.is-collapsed) .battery-badge{display:none}
+.abode .figure-status:not(.is-collapsed) .status-content{position:absolute;top:calc(100% + 9px);left:0;width:min(222px,calc(100vw - 52px));max-height:calc(100dvh - 117px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;min-width:0;display:flex;gap:10px;flex-direction:column;align-items:stretch;padding:13px 14px;border-radius:21px;background:#fbfdfff2;border:1px solid #ffffffeb;box-shadow:0 6px 22px #1c36572b,inset 0 1px 1px #fff;color:#172e48}
+.abode .status-content>*{flex:none}
+.abode .companion-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.abode .friend-name{min-width:0;font-weight:670;font-size:16px;line-height:21px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.abode .companion-device{min-width:0;max-width:59%;font-size:12px;line-height:17px;color:#465e78;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.abode .status-bars{display:grid;gap:8px;width:100%;margin:0}
+.abode .status-row{gap:8px;min-height:17px}
+.abode .status-name{font-size:12px;line-height:17px;color:#425772;min-width:4em}
+.abode .status-value{font-size:13px;line-height:17px;font-weight:620;color:#233d5a;min-width:36px;text-align:right;white-space:nowrap;margin-left:auto}
+.abode .status-track{flex:1;min-width:0;height:6px;background:#dfe9f6}
+.abode .status-track.battery .status-fill{background:linear-gradient(90deg,#ff9791,#ec5967)}
+.abode .status-track.energy .status-fill{background:linear-gradient(90deg,#7cbfff,#286ee7)}
+.abode .character-switcher:not([hidden]){margin:1px -3px -3px!important;border-top:1px solid #c3d1e36b;padding-top:8px}
+.abode .character-switcher .character-switch-btn{min-width:0;flex:1;height:40px;font-size:14px!important;padding:4px 8px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:none}
+.abode .character-switcher .character-switch-btn[aria-pressed="true"]{background:#1b63ce!important;border-color:#1b63ce!important}
+@media(prefers-reduced-transparency:reduce){.abode .figure-status .battery-badge,.abode .figure-status:not(.is-collapsed) .status-content{background:#fff}}
 .abode .space-picker,.abode .house-note{display:flex;align-items:center;justify-content:center;position:absolute;z-index:7;right:max(16px,env(safe-area-inset-right,0px));top:max(20px,calc(env(safe-area-inset-top,0px) + 11px));height:38px;gap:4px;border-radius:28px;padding:0 10px 0 15px;margin:0;box-shadow:inset 0 1px 0 #fff9,0 3px 14px #24395918;font-size:14px;font-weight:600;line-height:1.2;letter-spacing:.04em;color:#29455e;border:1px solid #ffffffa1;background:#ffffffe0;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);transition:transform .18s}
 .abode .space-picker svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .abode .house-note{z-index:80;right:auto;left:50%;top:auto;bottom:max(100px,calc(84px + env(safe-area-inset-bottom)));width:max-content;height:auto;max-width:85%;padding:10px 16px;font-size:13px;line-height:1.5;letter-spacing:0;transform:translateX(-50%);pointer-events:none}
 .abode .r14-room .dock{bottom:max(12px,calc(env(safe-area-inset-bottom) + 3px));transform:translateX(-50%);z-index:6}
 .abode .stage.s6-stage .dock .dock-item.dock-toggle,.abode .stage.s6-stage .dock .dock-toggle .mic-glass{width:64px;height:64px;min-width:0;margin:0}
 .abode .stage.s6-stage .dock .dock-item.dock-toggle{top:7px;border:none!important}
-.abode .stage.s6-stage[data-character="meu"][data-multi="true"] .figure-status{display:flex!important}
 .abode .stage.s6-stage[data-character="meu"] .dock .dock-toggle .mic-glass,.abode .dock .dock-toggle .mic-glass{display:grid;place-items:center;border-radius:50%;border:1.5px solid #f9fbfff7;box-shadow:inset 0 3px 7px #fffc,inset 0 -5px 12px #407ec98c,0 6px 16px #1a375743;background:linear-gradient(154deg,#d3edffdd,#7abcf5cc 41%,#438fe0ef);color:#fff;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .abode .stage.r14-room:not([data-character="xiaojing"]) .dock .dock-toggle .mic-glass > svg.meu-mark{display:block;width:40px!important;height:32px!important;filter:drop-shadow(0 1px 2px #376b976e)}
 .abode .stage.r14-room[data-character="xiaojing"] .dock .dock-toggle .mic-glass > svg.rug-whale-icon{display:block;width:48px!important;height:38px!important}

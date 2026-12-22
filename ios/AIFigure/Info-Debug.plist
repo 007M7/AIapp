@@ -52,7 +52,7 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>用于连接同一局域网中的手办服务，查看状态和发起互动</string>
 	<key>NSCameraUsageDescription</key>
-	<string>用于扫描电脑上的手办连接码</string>
+	<string>用于拍照更换头像或扫描电脑上的手办连接码。头像仅保存在本机。</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

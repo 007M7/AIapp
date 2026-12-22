@@ -31,3 +31,7 @@ swiftc -parse-as-library "$IOS_DIR/tools/ble-control-selftest.swift" \
   "$IOS_DIR/AIFigure/Device/AesCtr.swift" \
   "$IOS_DIR/AIFigure/Device/X25519.swift" -o "$TEST_DIR/ble-control-tests"
 "$TEST_DIR/ble-control-tests"
+
+swiftc -parse-as-library "$IOS_DIR/tools/account-contract-selftest.swift" \
+  "$IOS_DIR/AIFigure/Server/AccountAPI.swift" -o "$TEST_DIR/account-contract-tests"
+"$TEST_DIR/account-contract-tests"

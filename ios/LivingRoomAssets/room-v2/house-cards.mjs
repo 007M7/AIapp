@@ -1,4 +1,4 @@
-// The client owns the date, letter and read marker. Card art is optional.
+// The service owns the role day and read revision. Illustration and personal notes stay local.
 import { dailyReadRevision, isDailyCardRead, makeDailyReadKey, markDailyCardRead, normalizeAccountId } from '../core/diary-read-key.mjs'
 const root = new URL('./cards/', import.meta.url)
 const strokes = {
@@ -66,6 +66,7 @@ export function mountDiaryCards(stage,isEn=false,catalog,person={}) {
   const revisionOf = day => person.revision?.(day) || dailyReadRevision(index.get(day), catalogRevision)
   const keyOf = day => makeDailyReadKey({ accountId, characterId: character, day, revision: revisionOf(day) })
   function unread(day) {
+    if (person.roleDiary) return person.roleDiary.unread(day)
     if (!index.has(day) || sessionReads.has(keyOf(day))) return false
     if (panel.previewCards) return true
     return !isDailyCardRead(localStorage, { accountId, characterId: character, day, revision: revisionOf(day) })
@@ -90,16 +91,20 @@ export function mountDiaryCards(stage,isEn=false,catalog,person={}) {
     if (!card || day>today) return
     button.classList.add('has-daily')
     if (card.festival) button.classList.add('is-holiday')
-    if (day===today && unread(day)) button.classList.add('new-daily')
+    button.classList.toggle('new-daily', person.roleDiary ? unread(day) : day===today && unread(day))
     const label = button.getAttribute('aria-label') || day
     button.setAttribute('aria-label',label+t('，插画 ','，Illustration ')+card.title)
   }
-  async function attach(day,hasBody) {
+  async function attach(day,hasBody,revision=0) {
     const record = index.get(day)
-    if (!record) return
     const nav = content.querySelector('.diary-back')
     const paragraph = content.querySelector('.diary-body')
     if (!nav || !paragraph) return
+    const viewed = () => {
+      if (!panel.hidden && content.contains(paragraph) && !document.hidden)
+        person.roleDiary?.markRead(day,revision)
+    }
+    if (!record) { viewed(); return }
     const image = new Image()
     paragraph.setAttribute('aria-busy','true')
     image.alt = record.title
@@ -109,7 +114,9 @@ export function mountDiaryCards(stage,isEn=false,catalog,person={}) {
     catch {
       // A missing image must not hide the text, create a broken thumbnail
       // or keep a perpetual unread light on the shelf.
+      if (record!==index.get(day) || !content.contains(paragraph)) return
       index.delete(day)
+      viewed()
       paragraph.removeAttribute('aria-busy')
       panel.refreshDiaryBadge?.()
       return
@@ -156,6 +163,7 @@ export function mountDiaryCards(stage,isEn=false,catalog,person={}) {
         curl.hidden = true
         front.hidden = true
         letter.hidden = false
+        viewed()
         paragraph.focus({preventScroll:true})
       }
       returnToCard.onclick = ()=>{
@@ -169,7 +177,7 @@ export function mountDiaryCards(stage,isEn=false,catalog,person={}) {
       front.onclick = ()=>nav.click()
     }
     content.replaceChildren(nav,leaf)
-    markRead(day)
+    if (!person.roleDiary) markRead(day)
   }
   let request=0
   async function load() {

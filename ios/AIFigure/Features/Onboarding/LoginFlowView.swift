@@ -1,5 +1,4 @@
 import SwiftUI
-import CryptoKit
 
 /// Unified Aimeu Onboarding Flow (meu-first):
 /// S1 (Email-only OTP + single consent) -> S2 (Meet meu) -> Profile (Name + 3-wheel Birthday)
@@ -16,6 +15,10 @@ struct LoginFlowView: View {
     @State private var code = ""
     @State private var invite = ""
     @State private var agreedConsent = false
+    @State private var displayedTerms: ConsentMetadata?
+    @State private var acceptedTerms: ConsentMetadata?
+    @State private var loadingTerms = false
+    @State private var submitting = false
     @State private var showTermsSheet = false
     @State private var cooldown = 0
     @State private var localTip = ""
@@ -79,12 +82,40 @@ struct LoginFlowView: View {
                 step = .s2Meu
             }
         }
+        .task {
+            if step == .s1Login { await loadTermsIfNeeded() }
+        }
+        .onChange(of: session.phase) { newPhase in
+            if newPhase == .signedOut {
+                nearby.close()
+                step = .s1Login
+                agreedConsent = false
+                acceptedTerms = nil
+                code = ""
+                invite = ""
+                localTip = ""
+                profileUserName = ""
+            }
+        }
         .onDisappear {
             timerTask?.cancel()
+            nearby.close()
         }
     }
 
     // MARK: - S1 Email-Only Login
+
+    private var pendingConfirmation: Bool {
+        session.phase == .onboarding && session.me != nil && session.needsConsent
+    }
+
+    private var primaryTitle: String {
+        if submitting || session.busy { return AimeuL10n.text("请稍候…", "Please wait…") }
+        if pendingConfirmation && displayedTerms == nil {
+            return AimeuL10n.text("获取最新条款", "Load latest terms")
+        }
+        return pendingConfirmation ? AimeuL10n.text("确认并继续", "Confirm and continue") : AimeuL10n.text("登录", "Sign In")
+    }
 
     private var s1LoginView: some View {
         AimeuOnboardingScaffold { metrics in
@@ -101,44 +132,52 @@ struct LoginFlowView: View {
             .padding(.top, metrics.formFactor == .compactPhone ? 6 : 16)
         } content: { metrics in
             VStack(alignment: .leading, spacing: metrics.scaled(14)) {
-                AimeuFieldContainer(label: AimeuL10n.text("邮箱", "Email"), isFocused: focusedField == .email, scale: metrics.typeScale) {
-                    TextField(AimeuL10n.text("请输入邮箱", "Enter your email"), text: $email)
-                        .keyboardType(.emailAddress)
-                        .textContentType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused($focusedField, equals: .email)
-                }
-
-                AimeuFieldContainer(label: AimeuL10n.text("验证码", "Verification Code"), isFocused: focusedField == .code, scale: metrics.typeScale) {
-                    HStack(spacing: 8) {
-                        TextField(AimeuL10n.text("请输入 6 位验证码", "Enter 6-digit code"), text: $code)
-                            .keyboardType(.numberPad)
-                            .textContentType(.oneTimeCode)
-                            .focused($focusedField, equals: .code)
-                            .onChange(of: code) { val in
-                                if val.count > 6 { code = String(val.prefix(6)) }
-                            }
-
-                        Button {
-                            sendOTP()
-                        } label: {
-                            Text(cooldown > 0 ? "\(cooldown)s" : AimeuL10n.text("获取验证码", "Send Code"))
-                                .font(AimeuTypography.caption(metrics.font(12.5)).monospacedDigit())
-                                .foregroundStyle(cooldown > 0 || email.trimmingCharacters(in: .whitespaces).isEmpty ? AimeuPalette.mutedInk : AimeuPalette.brandBlue)
-                                .padding(.horizontal, metrics.font(11))
-                                .padding(.vertical, metrics.font(6))
-                                .background(Capsule().fill(AimeuPalette.coastalMist))
-                        }
-                        .disabled(email.trimmingCharacters(in: .whitespaces).isEmpty || cooldown > 0 || session.busy)
+                if pendingConfirmation {
+                    Text(AimeuL10n.text("邮箱验证已通过，请确认最新条款。", "Email verified. Please confirm the latest terms."))
+                        .font(AimeuTypography.body(metrics.font(15)))
+                    Button(AimeuL10n.text("切换账号", "Switch account")) {
+                        Task { await session.signOut() }
+                    }.disabled(submitting || session.busy)
+                } else {
+                    AimeuFieldContainer(label: AimeuL10n.text("邮箱", "Email"), isFocused: focusedField == .email, scale: metrics.typeScale) {
+                        TextField(AimeuL10n.text("请输入邮箱", "Enter your email"), text: $email)
+                            .keyboardType(.emailAddress)
+                            .textContentType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .focused($focusedField, equals: .email)
                     }
-                }
 
-                AimeuFieldContainer(label: AimeuL10n.text("邀请码", "Invite Code"), isFocused: focusedField == .invite, scale: metrics.typeScale) {
-                    TextField(AimeuL10n.text("请输入邀请码（新用户必填）", "Enter invite code (new users)"), text: $invite)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .focused($focusedField, equals: .invite)
+                    AimeuFieldContainer(label: AimeuL10n.text("验证码", "Verification Code"), isFocused: focusedField == .code, scale: metrics.typeScale) {
+                        HStack(spacing: 8) {
+                            TextField(AimeuL10n.text("请输入 6 位验证码", "Enter 6-digit code"), text: $code)
+                                .keyboardType(.numberPad)
+                                .textContentType(.oneTimeCode)
+                                .focused($focusedField, equals: .code)
+                                .onChange(of: code) { val in
+                                    if val.count > 6 { code = String(val.prefix(6)) }
+                                }
+
+                            Button {
+                                sendOTP()
+                            } label: {
+                                Text(cooldown > 0 ? "\(cooldown)s" : AimeuL10n.text("获取验证码", "Send Code"))
+                                    .font(AimeuTypography.caption(metrics.font(12.5)).monospacedDigit())
+                                    .foregroundStyle(cooldown > 0 || email.trimmingCharacters(in: .whitespaces).isEmpty ? AimeuPalette.mutedInk : AimeuPalette.brandBlue)
+                                    .padding(.horizontal, metrics.font(11))
+                                    .padding(.vertical, metrics.font(6))
+                                    .background(Capsule().fill(AimeuPalette.coastalMist))
+                            }
+                            .disabled(email.trimmingCharacters(in: .whitespaces).isEmpty || cooldown > 0 || session.busy)
+                        }
+                    }
+
+                    AimeuFieldContainer(label: AimeuL10n.text("邀请码", "Invite Code"), isFocused: focusedField == .invite, scale: metrics.typeScale) {
+                        TextField(AimeuL10n.text("请输入邀请码（新用户必填）", "Enter invite code (new users)"), text: $invite)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .focused($focusedField, equals: .invite)
+                    }
                 }
 
                 if let msg = (!localTip.isEmpty ? localTip : session.lastError) {
@@ -148,18 +187,23 @@ struct LoginFlowView: View {
                         .padding(.horizontal, 4)
                 }
 
-                Button(session.busy ? AimeuL10n.text("登录中…", "Signing In…") : AimeuL10n.text("登录", "Sign In")) {
+                Button(primaryTitle) {
                     submitLogin()
                 }
                 .buttonStyle(AimeuPrimaryButtonStyle(height: metrics.controlHeight, fontSize: metrics.font(16)))
-                .disabled(session.busy)
+                .disabled(session.busy || submitting)
                 .padding(.top, 4)
 
                 // Single centered consent row below primary CTA
                 HStack(alignment: .center, spacing: 8) {
                     Button {
                         AimeuHaptics.tap(.light)
+                        if pendingConfirmation && displayedTerms == nil {
+                            openLatestTerms()
+                            return
+                        }
                         agreedConsent.toggle()
+                        acceptedTerms = agreedConsent ? displayedTerms : nil
                     } label: {
                         Image(systemName: agreedConsent ? "checkmark.circle.fill" : "circle")
                             .font(.system(size: metrics.font(20)))
@@ -180,6 +224,7 @@ struct LoginFlowView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.top, 2)
+                .disabled(submitting || session.busy)
             }
         }
     }
@@ -191,14 +236,31 @@ struct LoginFlowView: View {
                     .font(AimeuTypography.title(20))
                     .foregroundStyle(AimeuPalette.ink)
 
-                Text(AimeuL10n.isEnglish
-                    ? "Single confirmation covers the Terms of Service, Privacy Policy, and Sensitive Data & Experience Improvement terms (including personalization, quality evaluation, and model improvement)."
-                    : Self.consolidatedConsentText)
-                .font(AimeuTypography.body(15))
-                .lineSpacing(4)
-                .foregroundStyle(AimeuPalette.secondaryInk)
-
-                Spacer()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(AimeuL10n.isEnglish
+                            ? "This confirmation covers the Terms of Service, Privacy Policy and Sensitive Data terms. Personal diaries and reminders stay on this device."
+                            : Self.consolidatedConsentText)
+                        if let info = displayedTerms {
+                            documentView(AimeuL10n.text("用户服务协议", "Terms of Service"), info.terms)
+                            documentView(AimeuL10n.text("隐私政策", "Privacy Policy"), info.privacy)
+                            documentView(AimeuL10n.text("敏感信息与体验优化条款", "Sensitive Data"), info.sensitive)
+                        } else if loadingTerms {
+                            ProgressView(AimeuL10n.text("正在获取条款…", "Loading terms…"))
+                        } else {
+                            Text(AimeuL10n.text("暂时无法获取最新条款。", "Terms are unavailable."))
+                            Button(AimeuL10n.text("重新获取条款", "Retry")) {
+                                Task { await loadTermsIfNeeded() }
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(submitting)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .font(AimeuTypography.body(15))
+                    .lineSpacing(4)
+                    .foregroundStyle(AimeuPalette.secondaryInk)
+                }
 
                 Button(AimeuL10n.text("我知道了", "Got it")) {
                     showTermsSheet = false
@@ -208,10 +270,37 @@ struct LoginFlowView: View {
             .padding(24)
             .navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
+    }
+
+    private func documentView(_ name: String, _ document: ConsentMetadata.Document) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(name + " · " + document.version).font(.headline)
+            if let text = document.text, !text.isEmpty { Text(text) }
+        }
     }
 
     // MARK: - Actions
+
+    private func openLatestTerms() {
+        showTermsSheet = true
+        Task { await loadTermsIfNeeded() }
+    }
+
+    /// A failed metadata request can be retried without replaying OTP verification or signing anything.
+    @MainActor private func loadTermsIfNeeded() async {
+        guard displayedTerms == nil, !loadingTerms, !submitting else { return }
+        loadingTerms = true
+        defer { loadingTerms = false }
+        guard let info = try? await session.consentMetadata(),
+              !Task.isCancelled, !submitting, displayedTerms == nil else { return }
+        displayedTerms = info
+        if pendingConfirmation {
+            localTip = ""
+            agreedConsent = false
+            acceptedTerms = nil
+        }
+    }
 
     private func sendOTP() {
         let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -233,7 +322,13 @@ struct LoginFlowView: View {
         let cleanCode = code.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanInvite = invite.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        guard !cleanEmail.isEmpty, cleanCode.count >= 4 else {
+        guard !submitting, !session.busy else { return }
+        let resume = pendingConfirmation
+        if resume && displayedTerms == nil {
+            openLatestTerms()
+            return
+        }
+        guard resume || (!cleanEmail.isEmpty && cleanCode.count >= 4) else {
             localTip = AimeuL10n.text("请填写邮箱与验证码", "Please enter email and verification code")
             return
         }
@@ -243,17 +338,38 @@ struct LoginFlowView: View {
         }
 
         localTip = ""
-        AimeuLocalPreferences.savedEmail = cleanEmail
-
-        Task {
-            let ok = await session.verify(email: cleanEmail, code: cleanCode, invite: cleanInvite.isEmpty ? nil : cleanInvite)
-            guard ok else { return }
+        submitting = true
+        Task { @MainActor in
+            defer { submitting = false }
+            if !resume {
+                AimeuLocalPreferences.savedEmail = cleanEmail
+                let ok = await session.verify(email: cleanEmail, code: cleanCode, invite: cleanInvite.isEmpty ? nil : cleanInvite)
+                guard ok else { return }
+                code = ""
+            }
 
             if session.needsConsent {
-                let sha = Self.localConsentSHA()
-                _ = await session.submitConsents(adaptUse: false, evalUse: false, trainUse: false, textSHA: sha)
-                // Re-evaluate: an existing account that only lacked consent must not be sent
-                // through the new-user welcome tour / profile steps again.
+                let latest: ConsentMetadata
+                do { latest = try await session.consentMetadata() }
+                catch {
+                    guard session.phase == .onboarding else { return }
+                    displayedTerms = nil
+                    acceptedTerms = nil
+                    agreedConsent = false
+                    localTip = AimeuL10n.text("暂时无法获取最新条款，请稍后重试。", "Terms unavailable. Try again later.")
+                    showTermsSheet = true
+                    return
+                }
+                guard session.phase == .onboarding else { return }
+                displayedTerms = latest
+                guard acceptedTerms == latest else {
+                    agreedConsent = false
+                    acceptedTerms = nil
+                    localTip = AimeuL10n.text("请阅读并勾选最新条款。", "Please review and accept the latest terms.")
+                    showTermsSheet = true
+                    return
+                }
+                guard await session.submitConsents(latest), !session.needsConsent else { return }
                 await session.finishOnboarding()
             }
 
@@ -269,6 +385,7 @@ struct LoginFlowView: View {
     }
 
     private func completeOnboardingIntoLivingRoom() {
+        nearby.close()
         Task {
             await session.finishOnboarding()
             env.completeWelcomeTour()
@@ -286,11 +403,5 @@ struct LoginFlowView: View {
         }
     }
 
-    static let consolidatedConsentText = "本单勾选涵盖《用户服务协议》《隐私政策》及《敏感信息与体验优化条款》（含个性化适配、服务质量评估与模型体验改进说明），确认后一次性完成协议存证。"
-
-    /// Bundle-ready SHA-256 hash of consolidated beta consent notice.
-    static func localConsentSHA() -> String {
-        let digest = SHA256.hash(data: Data(consolidatedConsentText.utf8))
-        return digest.map { String(format: "%02x", $0) }.joined()
-    }
+    static let consolidatedConsentText = "勾选后确认《用户服务协议》《隐私政策》和《敏感信息与体验优化条款》。个人日记和备忘仅保存在本机，换机不同步。"
 }

@@ -27,8 +27,11 @@ export function initDiary(person){
   }
   connect();
   let today=fixedDay||store.ensureToday(),month=today.slice(0,7),view='closed',tapTimer=null;
-  const hasNew=()=>store.unread(today)||!!panel.diaryCards?.unread(today);
-  const syncBook=()=>panel.diaryCards?.sync({day:today,entryUnread:store.unread(today),open:!panel.hidden,view});
+  const role=person?.roleDiary;
+  let openDay='', openRevision=0;
+  const bookDay=()=>role?.currentDay||today;
+  const hasNew=()=>store.unread(today)||!!panel.diaryCards?.unread(bookDay());
+  const syncBook=()=>panel.diaryCards?.sync({day:bookDay(),entryUnread:store.unread(today),open:!panel.hidden,view});
   function refreshBadge(){
     const unread=hasNew();
     const character=person?person.characterId:(params.get('character')==='xiaojing'?'xiaojing':'meu');
@@ -51,16 +54,21 @@ export function initDiary(person){
     const body=document.createElement('p');body.className='diary-body diary-scroll';body.textContent=item.body;body.tabIndex=0;body.setAttribute('aria-label',isEn?'Diary entry':'日记正文');
     content.append(nav,date,title,body);
   }
-  function entry(day){
+  function entry(day,fetch=true){
+    openDay=day;
+    openRevision=person?.revision?.(day)||0;
     const item=store.read(day),mine=personal.get(day),oldMemo=memos.get(day);
     month=day.slice(0,7);
     const parts=person?(person.pages?.(day)||[]).map(p=>p.text):[];
     if(item)parts.push(item.body);
     if(mine)parts.push((isEn?'My Diary\n':'我的日记\n')+mine);
     if(oldMemo)parts.push([oldMemo.title,oldMemo.text].filter(Boolean).join('\n'));
-    showEntry({title:item?.title||(person?panel.diaryCards?.title?.(day):'')||(isEn?'This Day':'这一天'),body:parts.join('\n\n')||(isEn?'No entry for this day yet.':'这一天还没有日记。')},day);
+    const placeholder=role?.failed(day)?(isEn?(role.errorCode?.(day)==='diary_unavailable'?'Role diary is temporarily unavailable. Try again later.':'Diary unavailable. Try again later.'):(role.errorMessage?.(day)||'暂时没能取到角色日记，请稍后再试。')):
+      role&&!role.get(day)?(isEn?'Loading…':'正在取回日记…'):(isEn?'No entry for this day yet.':'这一天还没有日记。');
+    showEntry({title:item?.title||(person?panel.diaryCards?.title?.(day):'')||(isEn?'This Day':'这一天'),body:parts.join('\n\n')||placeholder},day);
     refreshBadge();
-    panel.diaryCards?.attach(day,parts.length>0);
+    panel.diaryCards?.attach(day,parts.length>0,openRevision);
+    if(fetch)role?.fetchDay(day);
   }
   function moveMonth(delta){const [y,m]=month.split('-').map(Number),d=new Date(y,m-1+delta,1);month=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;calendar()}
   function editDiary(day){
@@ -70,7 +78,8 @@ export function initDiary(person){
     const title=document.createElement('h3');title.textContent=isEn?'My Diary':'我的日记';
     const input=document.createElement('textarea');input.className='memo-input';input.setAttribute('aria-label',isEn?'Diary content':'日记内容');input.placeholder=isEn?'Write about today…':'写下这一天的事…';input.maxLength=5000;input.value=personal.get(day);
     const status=document.createElement('div');status.className='memo-status';status.setAttribute('role','status');
-    const save=document.createElement('button');save.className='memo-save';save.textContent=isEn?'Save':'保存';save.addEventListener('click',()=>{if(personal.save(day,input.value))calendar();else status.textContent=isEn?'Save failed, check browser storage.':'保存失败，请检查浏览器存储后重试。'});
+    status.textContent=isEn?'Only on this device. Does not sync.':'仅保存在本机，换机不同步。';
+    const save=document.createElement('button');save.className='memo-save';save.textContent=isEn?'Save':'保存';save.addEventListener('click',()=>{if(personal.save(day,input.value))calendar();else status.textContent=isEn?'Couldn’t save. Check device storage.':'未能保存，请检查本机存储空间。'});
     content.append(nav,date,title,input,status,save);
     syncBook();
   }
@@ -83,9 +92,23 @@ export function initDiary(person){
     const existing=memos.get(day);if(existing){title.value=existing.title;input.value=existing.text}
     const save=document.createElement('button');save.className='memo-save';save.textContent=isEn?'Save':'保存';
     const status=document.createElement('div');status.className='memo-status';status.setAttribute('role','status');
-    save.addEventListener('click',()=>{if(memos.save(day,title.value,input.value)){calendar()}else{status.textContent=isEn?'Save failed, check browser storage.':'保存失败，请检查浏览器存储后重试。'}});
+    status.textContent=isEn?'Only on this device. Does not sync.':'仅保存在本机，换机不同步。';
+    save.addEventListener('click',()=>{if(memos.save(day,title.value,input.value)){calendar()}else{status.classList.add('err');status.textContent=isEn?'Couldn’t save. Check device storage.':'未能保存，请检查本机存储空间。'}});
     content.append(nav,date,title,input,status,save);
     syncBook();
+  }
+  function paintDate(button, day){
+    const hasEntry=!!(store.get(day)||role?.get(day)?.pages.length||personal.get(day));
+    const hasMemo=!!memos.get(day);
+    const unread=!!(store.unread(day)||role?.unread(day));
+    button.classList.toggle('has-entry',hasEntry);
+    button.classList.toggle('has-memo',hasMemo);
+    button.classList.toggle('unread',unread);
+    button.classList.toggle('today',day===today);
+    button.setAttribute('aria-label',[
+      day,hasEntry&&(isEn?'Diary':'有日记'),hasMemo&&(isEn?'Reminder':'有备忘'),unread&&(isEn?'Unread':'未读')
+    ].filter(Boolean).join(' '));
+    panel.diaryCards?.decorate(button,day,today);
   }
   function calendar(){
     clearTimeout(tapTimer);tapTimer=null;view='calendar';panel.dataset.view='calendar';content.replaceChildren();
@@ -94,9 +117,10 @@ export function initDiary(person){
     const [y,m]=month.split('-').map(Number);let pendingDay='';
     for(const day of monthCells(y,m)){
       if(!day){grid.append(document.createElement('span'));continue}
-      const b=document.createElement('button'),record=store.get(day),saved=memos.get(day),mine=personal.get(day);b.className='calendar-day';b.textContent=String(Number(day.slice(-2)));
-      b.setAttribute('aria-label',`${day}${record||mine?' 有日记':''}${saved?' 有备忘':''}`);if(record||mine)b.classList.add('has-entry');if(saved)b.classList.add('has-memo');if(day===today)b.classList.add('today');if(store.unread(day))b.classList.add('unread');
-      panel.diaryCards?.decorate(b,day,today);
+      const b=document.createElement('button');
+      b.className='calendar-day';b.dataset.day=day;
+      b.textContent=String(Number(day.slice(-2)));
+      paintDate(b,day);
       b.addEventListener('click',()=>{checkDay();if(day>today){clearTimeout(tapTimer);tapTimer=null;memo(day);return}if(tapTimer&&pendingDay===day){clearTimeout(tapTimer);tapTimer=null;editDiary(day);return}clearTimeout(tapTimer);pendingDay=day;tapTimer=setTimeout(()=>{tapTimer=null;if(view==='calendar'&&!panel.hidden)entry(day)},450)});grid.append(b)
     }
     content.append(bar,grid);
@@ -108,7 +132,8 @@ export function initDiary(person){
   }
   trigger.addEventListener('click',()=>{
     checkDay();panel.hidden=false;month=today.slice(0,7);
-    if(hasNew())entry(today);else calendar();
+    role?.refresh(true);
+    if(hasNew())entry(bookDay());else calendar();
     close.focus({preventScroll:true});
   });
   close.addEventListener('click',closePanel);
@@ -127,5 +152,21 @@ export function initDiary(person){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkDay();if(view==='calendar')calendar()}});
   setInterval(checkDay,60000);
   refreshBadge();
-  return {switchUser(){if(!panel.hidden)closePanel();connect();checkDay();if(person)panel.diaryCards?.setPerson(person);refreshBadge()},refreshBadge};
+  function roleChanged(day,changed){
+    refreshBadge();
+    if(panel.hidden)return;
+    // A delayed acknowledgement may arrive between the two taps used to open a local note.
+    if(view==='calendar'){
+      const button=content.querySelector('.calendar-day[data-day="'+day+'"]');
+      if(button)paintDate(button,day);
+      return;
+    }
+    // Do not replace a letter being read or the user's in-progress local edits.
+    if(changed&&view==='entry'&&openDay===day&&!openRevision)entry(day,false);
+  }
+  return {switchUser(){
+    if(!panel.hidden)closePanel();
+    content.replaceChildren();openDay='';openRevision=0;
+    connect();checkDay();if(person)panel.diaryCards?.setPerson(person);refreshBadge()
+  },refreshBadge,roleChanged};
 }

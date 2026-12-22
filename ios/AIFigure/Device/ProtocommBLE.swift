@@ -38,10 +38,16 @@ final class ProtocommBLE: NSObject {
     init(management: Bool = false) {
         self.management = management
         super.init()
-        central = CBCentralManager(delegate: self, queue: nil)   // 主队列:与续体/定时器同一串行上下文
     }
 
-    private var central: CBCentralManager!
+    private var central: CBCentralManager?
+    private func ensureCentral() -> CBCentralManager {
+        if let central { return central }
+        // Lazy init on the first real BLE action so no-figure users never trigger a Bluetooth prompt.
+        let manager = CBCentralManager(delegate: self, queue: nil)
+        central = manager
+        return manager
+    }
     private var peripheral: CBPeripheral?
     private var chars: [Endpoint: CBCharacteristic] = [:]
     private var onFound: ((Found) -> Void)?
@@ -60,12 +66,14 @@ final class ProtocommBLE: NSObject {
 
     /// 首次访问会触发系统蓝牙权限弹窗;等状态可用(poweredOn)或抛出可读错误
     func waitReady() async throws {
-        if central.state == .poweredOn { return }
+        let manager = ensureCentral()
+        if manager.state == .poweredOn { return }
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in readyCont = c }
         if let e = stateError() { throw e }
     }
 
     func stateError() -> Error? {
+        guard let central else { return ProvError.ble("蓝牙还没就绪,稍等一下再试") }
         switch central.state {
         case .poweredOn: return nil
         case .poweredOff: return ProvError.ble("手机蓝牙没打开,请打开蓝牙后重试")
@@ -77,24 +85,26 @@ final class ProtocommBLE: NSObject {
 
     /// onFound 每发现/更新一台手办调一次(已按服务 UUID 或名字前缀过滤)
     func startScan(_ onFound: @escaping (Found) -> Void) throws {
+        let manager = ensureCentral()
         if let e = stateError() { throw e }
         self.onFound = onFound
         scanning = true
         // 不按服务过滤:名字前缀也算,万一哪台手机拿不到广播里的 128 bit UUID
-        central.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
+        manager.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
     }
 
     func stopScan() {
-        if scanning { central.stopScan() }
+        if scanning { central?.stopScan() }
         scanning = false
     }
 
     /// 连接并找齐端点。onDisconnect:意外断开时回调(加密会话随之作废)
     func connect(_ id: UUID, onDisconnect: @escaping () -> Void) async throws {
         try await waitReady()
+        guard let manager = central else { throw ProvError.ble("蓝牙还没就绪,稍等一下再试") }
         stopScan()
         disconnectHandler = onDisconnect
-        guard let p = central.retrievePeripherals(withIdentifiers: [id]).first else {
+        guard let p = manager.retrievePeripherals(withIdentifiers: [id]).first else {
             throw ProvError.ble("连接手办失败,请靠近一点再试")
         }
         peripheral = p
@@ -102,7 +112,7 @@ final class ProtocommBLE: NSObject {
         try await withTimeout(Self.connectTimeout, "连接超时，请靠近手办再试") {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
                 self.connectCont = continuation
-                self.central.connect(p)
+                manager.connect(p)
             }
         }
         // CoreBluetooth is asynchronous: wait until service and characteristic discovery finishes.
@@ -147,7 +157,7 @@ final class ProtocommBLE: NSObject {
         disconnectHandler = nil
         if let p = peripheral {
             p.delegate = nil
-            central.cancelPeripheralConnection(p)
+            central?.cancelPeripheralConnection(p)
         }
         peripheral = nil
         chars = [:]

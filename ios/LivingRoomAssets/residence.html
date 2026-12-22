@@ -7,11 +7,11 @@
 <link rel="icon" href="assets/aimeu-appicon-1024.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="home-simplified.css">
-<link rel="stylesheet" href="settings-onboarding.css">
+<link rel="stylesheet" href="settings-onboarding.css?v=20261222p">
 <link rel="stylesheet" href="room-v2/room.css">
 <link rel="stylesheet" href="scene.css?v=20261220b">
 <link rel="stylesheet" href="house/stage.css?v=20261220b">
-<link rel="stylesheet" href="house/residence.css?v=20261220d">
+<link rel="stylesheet" href="house/residence.css?v=20261222p">
 </head>
 <body class="ios-preview s6-embed abode">
 <main class="workspace">
@@ -23,7 +23,22 @@
      <button class="wall-item wall-diary" id="wall-diary" type="button" aria-label="手记"></button>
    </div>
    <section id="diary-panel" class="diary-panel" role="dialog" aria-modal="true" aria-labelledby="diary-title" hidden><div class="diary-card"><div class="diary-title"><strong id="diary-title">今天的手记</strong><button type="button" id="diary-close" aria-label="关闭日记">×</button></div><div id="diary-content" class="diary-content"></div></div></section>
-   <section class="figure-status is-collapsed" aria-label="伙伴"><button class="status-avatar" type="button" aria-label="展开状态" aria-expanded="false"><img alt="meu"></button><div class="status-content"><div class="friend-name">meu</div><div class="status-title" hidden><span class="status-dot"></span><span class="pilot-home-status"></span></div><div class="status-bars" hidden><div class="status-row"><span class="status-name">电量</span><span class="status-track battery"><span class="status-fill"></span></span><span class="status-value">--</span></div><div class="status-row"><span class="status-name">能量</span><span class="status-track energy"><span class="status-fill"></span></span><span class="status-value">--</span></div></div></div></section>
+   <section class="figure-status is-collapsed" aria-label="伙伴">
+    <button class="status-avatar" type="button" aria-label="展开状态" aria-expanded="false" aria-controls="companion-card">
+     <span class="companion-portrait"><img alt="meu"></span>
+     <span id="companion-battery" class="battery-badge" hidden>
+      <span class="battery-case" aria-hidden="true"><i></i></span><span class="battery-amount"></span>
+     </span>
+    </button>
+    <div class="status-content" id="companion-card">
+     <div class="companion-heading"><div class="friend-name">meu</div><div class="companion-device" hidden></div></div>
+     <div class="status-title" hidden><span class="status-dot"></span><span class="pilot-home-status"></span></div>
+     <div class="status-bars">
+      <div class="status-row" hidden><span class="status-name">电量</span><span class="status-track battery" aria-hidden="true"><span class="status-fill"></span></span><span class="status-value">--</span></div>
+      <div class="status-row"><span class="status-name">今日额度</span><span class="status-track energy" aria-hidden="true"><span class="status-fill"></span></span><span class="status-value">--</span></div>
+     </div>
+    </div>
+   </section>
    <button class="space-picker" aria-expanded="false" aria-controls="spaces"><span>客厅</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>
    <nav class="dock" aria-label="底部导航">
 <button class="dock-item" data-dock="chat" type="button" aria-label="聊天"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v11H10l-4.5 3v-3H4z"/><path d="M8 9.5h8M8 12.5h6"/></svg><span>聊天</span></button>
@@ -40,5 +55,5 @@
   <div id="chooser"></div>
  </section>
 </main>
-<script type="module" src="house/residence.mjs?v=20261220d"></script>
+<script type="module" src="house/residence.mjs?v=20261222p"></script>
 </body></html>

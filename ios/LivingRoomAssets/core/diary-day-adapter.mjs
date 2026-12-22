@@ -112,3 +112,7 @@ export function remainingForNormalized(normalized) {
 }
 
 export { makeDiaryBookKey };
+
+// The v2.3 transport preserves short server pages and the wire slot "noon".
+// Above, the artwork editor's local text-length and afternoon rules remain separate.
+export {createRoleDiary} from './role-diary-sync.mjs';

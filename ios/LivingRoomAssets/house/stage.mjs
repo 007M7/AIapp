@@ -28,6 +28,16 @@ const styleOnce=()=>{
  const link=node('link','',document.head)
  link.dataset.aimeuArt=rendererId;link.rel='stylesheet';link.href=styleURL
 }
+// Time, weather and holiday data may change while the first frame decodes.
+// A superseded sky resolves false, just like a missing image. Only the current
+// layer pair can confirm or reject this shot. Actor readiness is per shot.
+export async function waitForCelLayers(bg,props,reel){
+ for(;;){
+   const sky=bg.ready,season=props.ready
+   const result=await Promise.all([sky,season,reel.ready])
+   if(sky===bg.ready&&season===props.ready)return result
+ }
+}
 // The shell owns identity, binding, persistence, menus and navigation. This adapter
 // sees only the public stage state. UI requests go through the supplied callbacks.
 export function createCelRenderer(options={}){
@@ -112,7 +122,7 @@ export function createCelRenderer(options={}){
    if(scene==='room'&&options.onNavigate){
      clickable(gate,'cel-seat-target','坐到沙发上',()=>options.onNavigate('sofa'))
    }
-   const initial=Promise.all([bg.ready,props.ready,reel.ready])
+   const initial=waitForCelLayers(bg,props,reel)
    const shot={gate,key,actor,scene,initial,
      apply(s,off){
        if(gone)return Promise.resolve()

@@ -24,6 +24,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>选择拍照更换头像时使用相机，头像仅保存在本机。</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>用于连接附近的手办，查看状态、调节音量，并安全设置网络。</string>
 	<key>NSMotionUsageDescription</key>
