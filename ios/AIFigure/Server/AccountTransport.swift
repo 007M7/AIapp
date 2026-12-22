@@ -38,10 +38,21 @@ enum AccountAPIError: Error, LocalizedError {
         }
     }
 
-    /// 仅输出脱敏后的 URLError 数字码与锚定诊断状态，严禁包含 IP、域名或证书原文。
+    /// 仅输出脱敏后的 URLError 数字码、底层 CFStream/NSUnderlying 纯数字码与锚定诊断状态，严禁包含 IP、域名或证书原文。
     private static func userFacingNetwork(_ error: Error, detail: String?) -> String {
         let nsErr = error as NSError
-        let suffix = (detail.flatMap { $0.isEmpty ? nil : $0 }).map { ", \($0)" } ?? ""
+        var parts: [String] = []
+        if let d = detail, !d.isEmpty { parts.append(d) }
+        let underlying = nsErr.userInfo[NSUnderlyingErrorKey] as? NSError
+        if let domain = (nsErr.userInfo["_kCFStreamErrorDomainKey"] as? NSNumber)?.intValue
+            ?? (underlying?.userInfo["_kCFStreamErrorDomainKey"] as? NSNumber)?.intValue,
+           let code = (nsErr.userInfo["_kCFStreamErrorCodeKey"] as? NSNumber)?.intValue
+            ?? (underlying?.userInfo["_kCFStreamErrorCodeKey"] as? NSNumber)?.intValue {
+            parts.append("cf=\(domain):\(code)")
+        } else if let underlying {
+            parts.append("ue=\(underlying.code)")
+        }
+        let suffix = parts.isEmpty ? "" : ", " + parts.joined(separator: ", ")
         guard nsErr.domain == NSURLErrorDomain else {
             return "网络连接失败，请稍后重试（\(nsErr.code)\(suffix)）"
         }

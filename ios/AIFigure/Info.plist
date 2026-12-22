@@ -57,5 +57,21 @@
 	<array>
 		<string>_aifigure._tcp</string>
 	</array>
+	<!-- S0/S1 裸 IP 过渡配置，S2 切备案域名 + 公信 CA 证书后整段删除。 -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>101.43.20.177</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+				<key>NSExceptionMinimumTLSVersion</key>
+				<string>TLSv1.2</string>
+				<key>NSExceptionRequiresForwardSecrecy</key>
+				<true/>
+			</dict>
+		</dict>
+	</dict>
 </dict>
 </plist>
