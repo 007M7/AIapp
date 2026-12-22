@@ -228,7 +228,7 @@ final class AccountTransport: NSObject, URLSessionDelegate {
             setTrustDiagnostic("ok(chain=\(SecTrustGetCertificateCount(trust)))")
             completionHandler(.useCredential, URLCredential(trust: trust))
         } else {
-            let osStatus = (error as NSError?)?.code ?? -1
+            let osStatus = error.map { CFErrorGetCode($0) } ?? -1
             let chain = SecTrustGetCertificateCount(trust)
             setTrustDiagnostic("trust_err=\(osStatus),chain=\(chain),anchors=\(anchorCertificates.count)")
             completionHandler(.cancelAuthenticationChallenge, nil)
