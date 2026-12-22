@@ -30,14 +30,17 @@ function createEmptySession(accountId, characterId) {
     outbox: [],
     pendingBurstIds: [],
     burstStartedAt: null,
+    composerFocused: false,
+    composerHasText: false,
+    composerComposing: false,
     activeReply: null, // { turnId, sentences, displayedCount, truncated }
     reactionPending: null, // single coalesced living-room reaction
   };
 }
 
 export function createChatEngine({
-  debounceMs = 1400,
-  maxWaitMs = 5000,
+  debounceMs = 2500,
+  maxWaitMs = 12000,
   now = () => Date.now(),
   makeIdem = defaultMakeIdem,
   onFlush = null,
@@ -161,14 +164,40 @@ export function createChatEngine({
 
   function scheduleBurstFlush() {
     const sess = current();
-    if (debounceTimer !== null) cancelSchedule(debounceTimer);
-    debounceTimer = schedule(() => flushBurst(), debounceMs);
-
     if (sess.burstStartedAt === null) {
       sess.burstStartedAt = now();
       if (maxWaitTimer !== null) cancelSchedule(maxWaitTimer);
       maxWaitTimer = schedule(() => flushBurst(), maxWaitMs);
     }
+    const elapsed = Math.max(0, now() - sess.burstStartedAt);
+    const remainingCap = Math.max(0, maxWaitMs - elapsed);
+    if (remainingCap === 0) {
+      flushBurst();
+      return;
+    }
+    if (debounceTimer !== null) cancelSchedule(debounceTimer);
+    debounceTimer = schedule(() => flushBurst(), Math.min(debounceMs, remainingCap));
+  }
+
+  function notifyTypingActivity({ focused, hasText, composing, typed = false } = {}) {
+    const sess = current();
+    if (typeof focused === 'boolean') sess.composerFocused = focused;
+    if (typeof hasText === 'boolean') sess.composerHasText = hasText;
+    if (typeof composing === 'boolean') sess.composerComposing = composing;
+    if (!sess.pendingBurstIds.length) {
+      return { pending: false, renewed: false, nextDelayMs: 0 };
+    }
+    const elapsed = Math.max(0, now() - (sess.burstStartedAt ?? now()));
+    const remainingCap = Math.max(0, maxWaitMs - elapsed);
+    if (remainingCap === 0) {
+      flushBurst();
+      return { pending: false, renewed: false, flushed: true, nextDelayMs: 0 };
+    }
+    const activelyTyping = Boolean(typed || sess.composerComposing || (sess.composerFocused && sess.composerHasText));
+    const nextDelayMs = Math.min(debounceMs, remainingCap);
+    if (debounceTimer !== null) cancelSchedule(debounceTimer);
+    debounceTimer = schedule(() => flushBurst(), nextDelayMs);
+    return { pending: true, renewed: activelyTyping, nextDelayMs };
   }
 
   function enqueueUserMessage({ text = '', stickerId = '', replyToId = '' } = {}) {
@@ -385,6 +414,7 @@ export function createChatEngine({
       cursor: sess.cursor,
       hasOlder: sess.hasOlder,
       thinking: sess.thinking,
+      waitingBurst: sess.pendingBurstIds.length > 0,
       turns: sess.turns.map((t) => ({ ...t })),
       outbox: sess.outbox.map((m) => ({ ...m })),
       activeReply: sess.activeReply ? { ...sess.activeReply, sentences: [...sess.activeReply.sentences] } : null,
@@ -402,6 +432,7 @@ export function createChatEngine({
     setQuote,
     setReadAnchor,
     enqueueUserMessage,
+    notifyTypingActivity,
     flushBurst,
     beginAssistantReply,
     revealNextSentence,

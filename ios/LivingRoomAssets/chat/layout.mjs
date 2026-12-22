@@ -7,7 +7,7 @@ export function mountChat(stage) {
   host.setAttribute('aria-modal','true');
   host.setAttribute('aria-label','聊天');
   const root=host.attachShadow({mode:'open'});
-  const css=new URL('./air.css',import.meta.url).href;
+  const css=new URL('./air.css?v=20261223a',import.meta.url).href;
   root.innerHTML=`<link rel="stylesheet" href="${css}">
   <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="width:0;height:0;position:absolute" focusable="false"><defs><filter id="alpha-key" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="linear" slope="1.52" intercept="-.52"/></feComponentTransfer></filter></defs></svg>
 <main class="device" id="chat" aria-label="聊天">
@@ -25,7 +25,6 @@ export function mountChat(stage) {
               <div id="entries"></div>
             </section>
             <button id="restoreSearch" class="smallPill" hidden>返回查找结果</button>
-            <button id="latest" class="smallPill" aria-label="回到最新消息" hidden></button>
           </div>
           <footer class="bottom">
             <div class="draftBox">
@@ -39,6 +38,7 @@ export function mountChat(stage) {
             <div class="readonly" hidden><span>历史记录仅供查看</span><button id="rebind" type="button">重新绑定</button></div>
             <div id="tray" aria-label="meu 表情" hidden></div>
           </footer>
+          <button id="latest" class="smallPill" aria-label="回到最新消息" hidden></button>
         </div>
         <section id="panel" class="panel" hidden aria-label="聊天选项"></section>
         <section id="layer" hidden></section>

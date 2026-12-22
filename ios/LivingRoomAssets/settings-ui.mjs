@@ -1,5 +1,6 @@
 import {createProfileAvatar} from './profile-avatar.mjs';
 import {accountGauge, batteryGauge, paintCompanionStatus, selectedFigure} from './core/companion-status.mjs';
+import {attachEdgeSwipeBack} from './core/edge-swipe-back.mjs';
 
 const COPY = {
   zh: {
@@ -1770,20 +1771,29 @@ export function initSettings({ stage, dock, toggle, isEn, setExpanded, motion })
     toggle?.focus?.();
   }
 
+  function stepBack() {
+    if (!dialogLayer.hidden) {
+      closeDialog();
+    } else if (!subOverlay.hidden) {
+      if (state.activeView === 'switchAccount') openAccountSub();
+      else if (state.pairMode === 'switchWifi' && state.activeView === 'pair' && state.editingFigureId) openDeviceSub(state.editingFigureId);
+      else if ((state.activeView === 'device' || (state.activeView === 'pair' && state.pairMode === 'add')) && state.figures.length > 1) openFiguresListSub();
+      else closeSubPage();
+    } else {
+      closeAll();
+    }
+  }
+
   backBtn.addEventListener('click', closeAll);
+  attachEdgeSwipeBack(settingsPage, {
+    canStart: () => !settingsPage.hidden && dialogLayer.hidden && !settingsPage.querySelector('.portrait-dialog[open]'),
+    getTarget: () => (!subOverlay.hidden ? subOverlay : settingsPage),
+    onCommit: stepBack,
+  });
   settingsPage.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !e.defaultPrevented) {
       e.preventDefault();
-      if (!dialogLayer.hidden) {
-        closeDialog();
-      } else if (!subOverlay.hidden) {
-        if (state.activeView === 'switchAccount') openAccountSub();
-        else if (state.pairMode === 'switchWifi' && state.activeView === 'pair' && state.editingFigureId) openDeviceSub(state.editingFigureId);
-        else if ((state.activeView === 'device' || (state.activeView === 'pair' && state.pairMode === 'add')) && state.figures.length > 1) openFiguresListSub();
-        else closeSubPage();
-      } else {
-        closeAll();
-      }
+      stepBack();
     }
   });
 

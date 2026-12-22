@@ -3,12 +3,13 @@ import {registerCelStage} from './stage.mjs'
 import {theme,lamp,asleep,surface} from './story.mjs'
 import {festivalForDate} from '../holidays/index.mjs'
 import {mountControls,icon} from './controls.mjs'
-import {initDiary} from '../diary-ui.mjs?v=20261220d'
+import {initDiary} from '../diary-ui.mjs?v=20261223a'
 import {mountShelf} from '../room-v2/house-shelf.mjs'
 import {mountDiaryCards} from '../room-v2/house-cards.mjs'
 import {createRoleDiary} from '../core/diary-day-adapter.mjs'
+import {attachEdgeSwipeBack} from '../core/edge-swipe-back.mjs'
 import '../dock.js?v=20261222p'
-import '../chat-preview.js?v=20261222p'
+import '../chat-preview.js?v=20261223a'
 
 const $=key=>document.querySelector(key)
 const stage=$('.stage'),plane=$('#stage-plane'),picker=$('.space-picker')
@@ -288,6 +289,7 @@ if(!native){
  watch.observe(pane,{attributes:true,attributeFilter:['hidden']})
  const back=()=>{pane.hidden=true;$('.dock-toggle').focus({preventScroll:true})}
  $('.prefs-back').onclick=back
+ attachEdgeSwipeBack(pane,{canStart:()=>!pane.hidden,getTarget:()=>pane,onCommit:back})
  pane.onkeydown=e=>{if(e.key==='Escape')back()}
  $('[data-dock="settings"]').addEventListener('click',()=>{
    write();$('.prefs-native').hidden=true;pane.hidden=false;fold();$('.prefs-back').focus({preventScroll:true})
@@ -337,6 +339,11 @@ if(!native){
    $('.status-avatar').title=names[cid]
  }
 }
+attachEdgeSwipeBack(stage,{
+ canStart:()=>stage.classList.contains('at-shelf')&&$('#diary-panel').hidden&&!$('.shelf-photo')?.open,
+ getTarget:()=>plane?.parentElement||null,
+ onCommit:leaveShelf
+})
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!e.defaultPrevented&&!document.body.classList.contains('inside'))fold()
 })

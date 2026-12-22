@@ -13,7 +13,7 @@
   --gutter:16px;--card-r:22px;--max:740px;
   container:settings / size;
   position:fixed;inset:0;z-index:11;isolation:isolate;display:flex;flex-direction:column;
-  padding-top:max(env(safe-area-inset-top,0px),var(--studio-safe-top,0px));
+  padding-top:max(env(safe-area-inset-top,0px),var(--native-top,0px),var(--studio-safe-top,0px));
   padding-left:max(0px,env(safe-area-inset-left,0px));
   padding-right:max(0px,env(safe-area-inset-right,0px));
   background:var(--sky);color:var(--ink);
@@ -57,7 +57,7 @@
   position:relative;z-index:1;
   flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;
   display:flex;flex-direction:column;
-  padding:10px var(--gutter) max(26px,calc(env(safe-area-inset-bottom,0px) + 18px));
+  padding:10px var(--gutter) max(26px,calc(max(env(safe-area-inset-bottom,0px),var(--native-bottom,0px)) + 18px));
   overscroll-behavior:contain;
 }
 .settings-scroll::-webkit-scrollbar{display:none}
@@ -254,7 +254,7 @@
 /* Subpage overlay */
 .settings-subpage{
   position:absolute;inset:0;z-index:4;isolation:isolate;display:flex;flex-direction:column;
-  padding-top:max(env(safe-area-inset-top,0px),var(--studio-safe-top,0px));
+  padding-top:max(env(safe-area-inset-top,0px),var(--native-top,0px),var(--studio-safe-top,0px));
   padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px);
   background:var(--atmosphere);overflow:hidden;animation:settings-slide .21s var(--ease);
 }

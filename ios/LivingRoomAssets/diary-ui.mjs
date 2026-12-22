@@ -1,4 +1,5 @@
 import {DiaryStore,MemoStore,PersonalDiaryStore,localDay,monthCells} from './diary.mjs';
+import {attachEdgeSwipeBack} from './core/edge-swipe-back.mjs';
 
 export function initDiary(person){
   const params=new URLSearchParams(location.search),isEn=params.get('lang')==='en';
@@ -137,6 +138,11 @@ export function initDiary(person){
     close.focus({preventScroll:true});
   });
   close.addEventListener('click',closePanel);
+  attachEdgeSwipeBack(panel,{
+    canStart:()=>!panel.hidden,
+    getTarget:()=>panel.querySelector('.diary-card'),
+    onCommit:()=>{if(view!=='calendar')calendar();else closePanel();},
+  });
   panel.addEventListener('click',e=>{if(e.target===panel)closePanel()});
   panel.addEventListener('keydown',e=>{
     if(e.key==='Escape'){e.preventDefault();closePanel()}

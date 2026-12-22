@@ -1,6 +1,7 @@
 /* Aimeu Air. Wallpapers only set the surface image. Chat components share these tokens. */
 :host{
- --top:var(--native-top,env(safe-area-inset-top,0px));--bottom:max(10px,var(--native-bottom,env(safe-area-inset-bottom,0px)));
+ --top:max(env(safe-area-inset-top,0px),var(--native-top,0px));--bottom:max(10px,env(safe-area-inset-bottom,0px),var(--native-bottom,0px));
+ --kb:0px;--kb-dur:0ms;--composer-h:72px;
  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-weight:400;text-align:left;
  -webkit-text-size-adjust:100%;text-size-adjust:100%;
  --ink:#142438;--muted:#526683;--blue:#1b63ce;--pressed:#165ac0;--danger:#c6323e;--line:#627f9e2b;
@@ -61,7 +62,7 @@ textarea:focus-visible,input:focus-visible,#feed:focus-visible{outline:0}
 .feed::-webkit-scrollbar,.panel ::-webkit-scrollbar,.bottom ::-webkit-scrollbar{display:none}
 .feed,.panel,.bottom,.menu{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
-#entries{width:100%;padding:2px 16px 14px}
+#entries{width:100%;padding:2px 16px 20px}
 .day{
  display:flex;justify-content:center;align-items:center;color:var(--muted);height:36px;gap:9px;
  font-size:12px;letter-spacing:.05em;font-weight:500;margin:10px 0 6px;
@@ -133,11 +134,13 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .delivery svg{width:14px;height:14px}
 button.delivery,.photo button.delivery{color:#bf2f39;position:relative}
 button.delivery:after{position:absolute;inset:-10px -2px;content:""}
-.smallPill{display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid #e5edfa;min-height:38px;padding:0 14px;border-radius:23px;font-size:14px;color:var(--blue);background:#fffffff5;box-shadow:var(--float-shadow);position:absolute;z-index:2;right:14px;bottom:8px}
-.smallPill svg{width:17px;height:17px}
-#restoreSearch{top:5px;bottom:auto}
-#latest:has(svg:only-child){padding:0;width:40px;height:40px}
-.bottom{flex:none;position:relative;padding:9px 14px var(--bottom)}
+.smallPill{display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;width:max-content;max-width:calc(100% - 32px);flex-shrink:0;border:1px solid #e5edfa;min-height:36px;padding:6px 12px;border-radius:999px;font-size:14px;line-height:1.2;font-weight:500;color:var(--blue);background:#fffffff5;box-shadow:var(--float-shadow);position:absolute;z-index:5;right:16px}
+.smallPill svg{width:16px;height:16px;flex:none}
+#restoreSearch{top:5px;bottom:auto;z-index:3}
+#latest{bottom:calc(var(--composer-h,72px) + 12px);right:16px}
+#latest.is-icon-only{padding:0;width:40px;height:40px;min-height:40px;border-radius:50%}
+.bottom{flex:none;position:relative;z-index:3;padding:9px 14px max(var(--bottom),calc(var(--kb,0px) + 8px));transition:padding-bottom var(--kb-dur,0ms) cubic-bezier(.2,.8,.2,1)}
+@media(prefers-reduced-motion:reduce){.bottom{transition:none}}
 .draftBox,.readonly{background:#fffffff5;border:1px solid #fff;box-shadow:var(--field-shadow);border-radius:26px;position:relative}
 .draftBox:focus-within{box-shadow:var(--field-shadow),0 0 0 1.2px #418feb72}
 #compose{display:flex;align-items:flex-end;min-width:0;gap:2px;padding:1px 2px;min-height:48px}
@@ -193,7 +196,7 @@ button.delivery:after{position:absolute;inset:-10px -2px;content:""}
 .choices{display:flex;color:var(--blue)}
 .choices button{border-top:1px solid var(--line);flex:1;min-height:49px}
 .choices button:first-child{font-weight:600;border-right:1px solid var(--line)}
-#toast{position:absolute;z-index:14;left:50%;bottom:calc(var(--bottom) + 75px);width:max-content;max-width:85%;padding:10px 16px;transform:translateX(-50%);font-size:14px;font-weight:500;color:white;background:#14253de8;border-radius:20px;box-shadow:var(--surface-shadow);pointer-events:none;animation:appear .16s}
+#toast{position:absolute;z-index:14;left:50%;bottom:calc(var(--composer-h,72px) + 18px);width:max-content;max-width:85%;padding:10px 16px;transform:translateX(-50%);font-size:14px;font-weight:500;color:white;background:#14253de8;border-radius:20px;box-shadow:var(--surface-shadow);pointer-events:none;animation:appear .16s}
 @keyframes pop{from{opacity:.1;transform:scale(.94)}}
 @keyframes appear{from{opacity:.1}}
 /* Date and text search */

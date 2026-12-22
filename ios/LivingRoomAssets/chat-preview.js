@@ -7,6 +7,7 @@ import {createSession} from './chat/session.mjs';
 import {stickerIndex} from './chat/messages.mjs';
 import {nativePlayback} from './chat/audio.mjs';
 import {readChatPaper,writeChatPaper} from './wallpaper-storage.mjs';
+import {attachEdgeSwipeBack} from './core/edge-swipe-back.mjs';
 
 const stage=document.querySelector('.stage');
 const chatButton=stage.querySelector('[data-dock=chat]');
@@ -24,7 +25,7 @@ const sessions=new Map();
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
 const initialRole=params.get('character')==='xiaojing'?'xiaojing':'meu';
 const SCALE=()=>chat.getBoundingClientRect().width/chat.offsetWidth||1;
-let anchor=null,measuredWidth=0,openTimer,conv,toastTimer,restoreFocus=null,press,swallow=null,follow=true,previousTop=0;
+let anchor=null,measuredWidth=0,openTimer,conv,toastTimer,restoreFocus=null,press,swallow=null,follow=true,previousTop=0,nativeKb=0;
 const balloons=nativePlayback(feed,()=>conv,post,id=>{
   conv.missing.add(id);draw({preserve:true});notify('原声暂时无法播放');
 });
@@ -63,24 +64,42 @@ async function changeWall(type){
     if(conv===c&&rev===c.paperRevision)notify('壁纸已更换');
   }catch{if(conv===c&&rev===c.paperRevision)notify('已应用，本机未能保存壁纸')}
 }
+function syncComposerHeight(){
+  const bottom=q('.bottom');
+  if(bottom)surface.style.setProperty('--composer-h',Math.max(56,bottom.offsetHeight||72)+'px');
+}
+function applyKeyboardInset(px,durationMs=0){
+  const safePx=Math.max(0,Math.round(Number(px)||0));
+  const dur=motion.matches?0:Math.max(0,Math.min(450,Math.round(Number(durationMs)||0)));
+  chat.style.setProperty('--kb',safePx+'px');
+  chat.style.setProperty('--kb-dur',dur+'ms');
+  chat.classList.toggle('keyboard',safePx>60);
+  syncComposerHeight();
+  panels.resize();
+  requestAnimationFrame(()=>{
+    syncComposerHeight();
+    if(follow&&!host.hidden)toEnd();
+  });
+}
 function dimensions(){
   if(host.hidden)return;
+  if(native){
+    syncComposerHeight();
+    panels.resize();
+    return;
+  }
   const vv=window.visualViewport;
   const bounds=stage.getBoundingClientRect();
-  const top=vv?Math.max(0,vv.offsetTop-bounds.top):0;
   const bottom=vv?Math.max(0,bounds.bottom-vv.height-vv.offsetTop):0;
   const typing=root.activeElement?.matches('input,textarea');
-  const keyboard=typing&&top+bottom>60;
-  host.style.top=keyboard?top+'px':'0';
-  host.style.bottom=keyboard?bottom+'px':'0';
-  chat.classList.toggle('keyboard',!!keyboard);
-  panels.resize();
+  applyKeyboardInset(typing&&bottom>60?bottom:0,0);
 }
 function syncTitle(){
   const title=q('#title');
-  title.classList.toggle('thinking',conv.thinking);
-  title.textContent=conv.thinking?'对方正在思考':conv.name;
-  title.setAttribute('aria-label',conv.thinking?'对方正在思考…':conv.name);
+  const busy=Boolean(conv.thinking||conv.waitingBurst);
+  title.classList.toggle('thinking',busy);
+  title.textContent=busy?'对方正在输入':conv.name;
+  title.setAttribute('aria-label',busy?'对方正在输入…':conv.name);
 }
 function atEnd(){return feed.scrollHeight-feed.clientHeight-feed.scrollTop<26}
 function syncEdge(){
@@ -94,7 +113,9 @@ function showTail(){
   syncEdge();
   const btn=q('#latest');
   btn.hidden=atEnd()||(!conv.unread && feed.scrollHeight-feed.clientHeight-feed.scrollTop<170);
-  btn.innerHTML=(conv.unread?conv.unread+' 条新消息':'')+icon.down;
+  const hasUnread=conv.unread>0;
+  btn.classList.toggle('is-icon-only',!hasUnread);
+  btn.innerHTML=(hasUnread?'<span>'+conv.unread+' 条新消息</span>':'')+icon.down;
 }
 function remember(){
   const box=feed.getBoundingClientRect();
@@ -129,6 +150,7 @@ function updateCompose(){
   field.disabled=conv.readonly;
   q('#send').disabled=!conv.draft.trim()||conv.readonly||conv.clearing;
   q('#emote').disabled=conv.readonly||conv.clearing;
+  syncComposerHeight();
 }
 function draw({preserve=false,newId='',goEnd=false}={}){
   const read=preserve?remember():null;
@@ -183,7 +205,10 @@ function send(n,stickerId=''){
   if(!conv||conv.readonly||conv.clearing||(!isSticker&&!text))return;
   if(!native){notify('请在 App 登录后发送');return}
   if(!conv.enqueue({text,sticker:n,stickerId}))return;
-  if(!isSticker)field.focus({preventScroll:true});
+  if(!isSticker){
+    conv.notifyTyping?.({focused:root.activeElement===field,hasText:false,composing:false,typed:false});
+    field.focus({preventScroll:true});
+  }
 }
 function setScope(d){
   const accountId=String(d.accountId||'local');
@@ -353,13 +378,15 @@ function hold(e){
   q('#compose').onsubmit=e=>{e.preventDefault();send()};
   q('#send').addEventListener('pointerdown',e=>{if(root.activeElement===field)e.preventDefault()});
   let composing=false;
-  field.oncompositionstart=()=>composing=true;
-  field.oncompositionend=()=>composing=false;
+  field.oncompositionstart=()=>{composing=true;conv?.notifyTyping?.({focused:true,hasText:true,composing:true,typed:true})};
+  field.oncompositionupdate=()=>{composing=true;conv?.notifyTyping?.({focused:true,hasText:true,composing:true,typed:true})};
+  field.oncompositionend=()=>{composing=false;conv?.notifyTyping?.({focused:true,hasText:!!field.value.trim(),composing:false,typed:true})};
   field.onkeydown=e=>{
     if(e.key==='Enter'&&!e.shiftKey&&!composing&&!e.isComposing&&e.keyCode!==229&&!matchMedia('(pointer: coarse)').matches){e.preventDefault();send()}
   };
-  field.oninput=()=>{conv.draft=field.value;updateCompose();if(follow)toEnd()};
-  field.onfocus=()=>showTray(false);
+  field.oninput=()=>{conv.draft=field.value;conv?.notifyTyping?.({focused:true,hasText:!!field.value.trim(),composing,typed:true});updateCompose();if(follow)toEnd()};
+  field.onfocus=()=>{showTray(false);conv?.notifyTyping?.({focused:true,hasText:!!field.value.trim(),composing,typed:false})};
+  field.onblur=()=>{composing=false;conv?.notifyTyping?.({focused:false,hasText:!!field.value.trim(),composing:false,typed:false})};
   feed.addEventListener('scroll',()=>{
     if(Math.abs(previousTop-feed.scrollTop)>2)cancelPress();
     if(feed.clientWidth!==measuredWidth)return;
@@ -421,6 +448,14 @@ function hold(e){
     else showTail();
   }).observe(feed);
   new ResizeObserver(()=>{if(!host.hidden)panels.resize()}).observe(chat);
+  const bottomBar=q('.bottom');
+  if(bottomBar)new ResizeObserver(()=>{if(!host.hidden)syncComposerHeight()}).observe(bottomBar);
+  attachEdgeSwipeBack(chat,{
+    canStart:e=>!host.hidden&&layer.hidden&&!e.target?.closest?.('.cropCanvas,input[type="range"]'),
+    getTarget:()=>(!q('#panel').hidden&&!panels.split())?q('#panel'):host,
+    onEngage:()=>{cancelPress();field.blur()},
+    onCommit:()=>{if(!q('#panel').hidden&&!panels.split())panels.back();else exitChat()},
+  });
   root.addEventListener('focusout',()=>requestAnimationFrame(dimensions));
   stage.addEventListener('house-user',({detail})=>setScope(detail));
   setScope({accountId:params.get('account')||'local',characterId:initialRole,readOnly:native});
@@ -449,5 +484,9 @@ if(native){
   window.receiveHistoryDeleteResult=result=>findSession(result)?.removed(result);
   window.pilotAudioFailed=balloons.failed;
   window.pilotLocalSaveFailed=()=>notify('手机本地保存失败，请重试');
+  window.setNativeKeyboardInset=(height,durationMs=250)=>{
+    nativeKb=Math.max(0,Math.round(Number(height)||0));
+    applyKeyboardInset(nativeKb,durationMs);
+  };
   queueMicrotask(()=>post('ready'));
 }

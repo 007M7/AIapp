@@ -261,10 +261,8 @@ struct AimeuLivingRoomStageFrame<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        GeometryReader { proxy in
-            content()
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                .ignoresSafeArea(.container, edges: .all)
-        }
+        content()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ignoresSafeArea(.all, edges: .all)
     }
 }

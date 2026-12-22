@@ -811,21 +811,119 @@ struct LivingRoomPilotView: View {
     }
 }
 
+final class AimeuStageWebView: WKWebView {
+    var onSafeAreaChange: ((UIEdgeInsets) -> Void)?
+
+    private func reportSafeArea() {
+        let effective = (safeAreaInsets == .zero ? (window?.safeAreaInsets ?? .zero) : safeAreaInsets)
+        onSafeAreaChange?(effective)
+    }
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        reportSafeArea()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        reportSafeArea()
+    }
+}
+
 struct LivingRoomWebView: UIViewRepresentable {
     @ObservedObject var pilot: LivingRoomController
     @ObservedObject private var session = AuthSessionStore.shared
 
-    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, UIScrollViewDelegate {
         let pilot: LivingRoomController
+        weak var webView: WKWebView?
         var loadedCharacterId = ""
         var loadedAccountId = ""
+        private var lastKeyboardInset: Int = -1
+        private var lastSafeInsetsKey = ""
+        private var observers: [NSObjectProtocol] = []
+
         init(_ pilot: LivingRoomController) { self.pilot = pilot }
+
+        deinit {
+            for observer in observers {
+                NotificationCenter.default.removeObserver(observer)
+            }
+        }
+
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.scheme == "xiaojing",
                   message.frameInfo.request.url?.host == "scene", let body = message.body as? [String: Any] else { return }
             pilot.receive(body)
         }
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { pilot.webView = webView; pilot.publish() }
+
+        func scrollViewDidScroll(_ scrollView: UIScrollView) {
+            if scrollView.contentOffset != .zero {
+                scrollView.contentOffset = .zero
+            }
+        }
+
+        func pushSafeAreaInsets(_ insets: UIEdgeInsets, to webView: WKWebView, force: Bool = false) {
+            let t = Int(round(max(0, insets.top)))
+            let b = Int(round(max(0, insets.bottom)))
+            let l = Int(round(max(0, insets.left)))
+            let r = Int(round(max(0, insets.right)))
+            let key = "\(t),\(b),\(l),\(r)"
+            if !force && key == lastSafeInsetsKey { return }
+            lastSafeInsetsKey = key
+            let js = "(()=>{const s=document.documentElement.style;s.setProperty('--native-top','\(t)px');s.setProperty('--native-bottom','\(b)px');s.setProperty('--native-left','\(l)px');s.setProperty('--native-right','\(r)px');})();"
+            webView.evaluateJavaScript(js, completionHandler: nil)
+        }
+
+        func installKeyboardObservers(for webView: WKWebView) {
+            self.webView = webView
+            guard observers.isEmpty else { return }
+            let nc = NotificationCenter.default
+            let changeObs = nc.addObserver(forName: UIResponder.keyboardWillChangeFrameNotification, object: nil, queue: .main) { [weak self] note in
+                Task { @MainActor [weak self] in
+                    self?.handleKeyboardNotification(note, hiding: false)
+                }
+            }
+            let hideObs = nc.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] note in
+                Task { @MainActor [weak self] in
+                    self?.handleKeyboardNotification(note, hiding: true)
+                }
+            }
+            observers = [changeObs, hideObs]
+        }
+
+        @MainActor
+        private func handleKeyboardNotification(_ note: Notification, hiding: Bool) {
+            guard let webView else { return }
+            let rawDur = (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? NSNumber)?.doubleValue ?? 0.25
+            let durMs = max(0, min(450, Int(round(rawDur * 1000.0))))
+            let px: Int
+            if hiding {
+                px = 0
+            } else if let endRect = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue,
+                      let window = webView.window {
+                let webFrameInWindow = webView.convert(webView.bounds, to: window)
+                let endInWindow = window.convert(endRect, from: nil)
+                let overlap = max(0, webFrameInWindow.maxY - endInWindow.minY)
+                px = Int(round(overlap))
+            } else {
+                px = 0
+            }
+            let crossingZero = (px == 0) != (lastKeyboardInset == 0)
+            if !crossingZero && px == lastKeyboardInset { return }
+            lastKeyboardInset = px
+            webView.evaluateJavaScript("window.setNativeKeyboardInset && window.setNativeKeyboardInset(\(px), \(durMs));", completionHandler: nil)
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            pilot.webView = webView
+            pilot.publish()
+            let effective = (webView.safeAreaInsets == .zero ? (webView.window?.safeAreaInsets ?? .zero) : webView.safeAreaInsets)
+            pushSafeAreaInsets(effective, to: webView, force: true)
+            if lastKeyboardInset > 0 {
+                webView.evaluateJavaScript("window.setNativeKeyboardInset && window.setNativeKeyboardInset(\(lastKeyboardInset), 0);", completionHandler: nil)
+            }
+        }
     }
 
     private func sceneURL() -> URL? {
@@ -854,11 +952,25 @@ struct LivingRoomWebView: UIViewRepresentable {
         config.setURLSchemeHandler(LocalSceneScheme(), forURLScheme: "xiaojing")
         config.userContentController.add(context.coordinator, name: "pilot")
         config.userContentController.addUserScript(WKUserScript(source: "window.nativePilot = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        let view = WKWebView(frame: .zero, configuration: config)
-        view.navigationDelegate = context.coordinator; view.isOpaque = false; view.scrollView.isScrollEnabled = false
+        let view = AimeuStageWebView(frame: .zero, configuration: config)
+        let stageBg = UIColor(red: 234.0 / 255.0, green: 220.0 / 255.0, blue: 203.0 / 255.0, alpha: 1.0)
+        view.navigationDelegate = context.coordinator
+        view.isOpaque = true
+        view.backgroundColor = stageBg
+        view.allowsBackForwardNavigationGestures = false
+        view.scrollView.backgroundColor = stageBg
+        view.scrollView.isScrollEnabled = false
+        view.scrollView.bounces = false
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.scrollView.contentInset = .zero
+        view.scrollView.scrollIndicatorInsets = .zero
+        view.scrollView.delegate = context.coordinator
         view.scrollView.pinchGestureRecognizer?.isEnabled = false
+        view.onSafeAreaChange = { [weak coordinator = context.coordinator, weak view] insets in
+            guard let coordinator, let view else { return }
+            coordinator.pushSafeAreaInsets(insets, to: view)
+        }
+        context.coordinator.installKeyboardObservers(for: view)
         pilot.webView = view
 
         if let url = sceneURL() {

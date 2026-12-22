@@ -12,7 +12,7 @@ export function createSession(scope,{post,active,changed,notice,clock=Date.now,t
   const c={accountId,characterId,id:JSON.stringify([accountId,characterId]),key:characterId,
     readonly:!!scope.readOnly,name:scope.name||characterId,rows:[],seen:new Set(),missing:new Set(),
     draft:'',quote:null,wall:'sky',photo:null,photoBlob:null,unread:0,read:null,
-    hasOlder:false,loadingHistory:false,historyError:false,canClear:false,clearing:false,thinking:false,
+    hasOlder:false,loadingHistory:false,historyError:false,canClear:false,clearing:false,thinking:false,waitingBurst:false,
     stickers:[],stickersVersion:''};
   const history=new Map(),confirmed=new Map(),batches=new Map();
   let disposed=false,search=null,clear=null,searchDelay=null,lastRows='',latestServer='',stickerCatalog=new Map();
@@ -26,8 +26,9 @@ export function createSession(scope,{post,active,changed,notice,clock=Date.now,t
     const rows=rowsFor(snap,confirmed,stickerCatalog);
     const serial=JSON.stringify(rows);
     const thinking=snap.outbox.some(m=>m.status==='sending')||!!c.deviceThinking;
-    if(!force&&serial===lastRows&&c.thinking===thinking)return;
-    lastRows=serial;c.thinking=thinking;
+    const waitingBurst=!!snap.waitingBurst;
+    if(!force&&serial===lastRows&&c.thinking===thinking&&c.waitingBurst===waitingBurst)return;
+    lastRows=serial;c.thinking=thinking;c.waitingBurst=waitingBurst;
     const last=c.rows.at(-1);
     c.rows=rows;
     const arrived=!!last&&rows.length>0&&rows.at(-1).id!==last.id&&rows.at(-1).time>=last.time;
@@ -230,5 +231,6 @@ export function createSession(scope,{post,active,changed,notice,clock=Date.now,t
     c.rows=[];history.clear();batches.clear();confirmed.clear();
   }
   return Object.assign(c,{publish,enqueue,receive,retry,requestClear,removed,query,found,
+    notifyTyping:state=>engine.notifyTypingActivity(state),
     deactivate,destroy,consumeReaction:()=>engine.consumeLivingRoomReaction(characterId)});
 }
