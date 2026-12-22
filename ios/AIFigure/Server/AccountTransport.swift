@@ -5,7 +5,7 @@ import Security
 enum AccountAPIError: Error, LocalizedError {
     case notConfigured
     case invalidURL
-    case network(Error)
+    case network(Error, detail: String? = nil)
     case unauthorized
     case http(status: Int, code: String?)
     case decoding(Error)
@@ -27,13 +27,44 @@ enum AccountAPIError: Error, LocalizedError {
         switch self {
         case .notConfigured: return "服务地址未配置"
         case .invalidURL: return "地址格式不正确"
-        case .network: return "网络连接失败，请稍后重试"
+        case .network(let err, let detail):
+            return Self.userFacingNetwork(err, detail: detail)
         case .unauthorized: return "登录已过期，请重新登录"
         case .http(let s, let c):
             return Self.userFacingMessage(status: s, code: c)
         case .server(let c):
             return Self.userFacingMessage(status: nil, code: c)
         case .decoding: return "响应格式异常"
+        }
+    }
+
+    /// 仅输出脱敏后的 URLError 数字码与锚定诊断状态，严禁包含 IP、域名或证书原文。
+    private static func userFacingNetwork(_ error: Error, detail: String?) -> String {
+        let nsErr = error as NSError
+        let suffix = (detail.flatMap { $0.isEmpty ? nil : $0 }).map { ", \($0)" } ?? ""
+        guard nsErr.domain == NSURLErrorDomain else {
+            return "网络连接失败，请稍后重试（\(nsErr.code)\(suffix)）"
+        }
+        switch nsErr.code {
+        case NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed:
+            return "网络连接失败，请检查网络或无线数据权限（URLError \(nsErr.code)\(suffix)）"
+        case NSURLErrorTimedOut:
+            return "网络连接超时，请稍后重试（URLError \(nsErr.code)\(suffix)）"
+        case NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost, NSURLErrorNetworkConnectionLost:
+            return "无法连接到服务器，请稍后重试（URLError \(nsErr.code)\(suffix)）"
+        case NSURLErrorAppTransportSecurityRequiresSecureConnection:
+            return "安全传输策略拦截了连接（URLError \(nsErr.code)\(suffix)）"
+        case NSURLErrorServerCertificateUntrusted,
+             NSURLErrorServerCertificateHasBadDate,
+             NSURLErrorServerCertificateHasUnknownRoot,
+             NSURLErrorServerCertificateNotYetValid:
+            return "证书校验未通过（URLError \(nsErr.code)\(suffix)）"
+        case NSURLErrorSecureConnectionFailed:
+            return "安全连接握手失败（URLError \(nsErr.code)\(suffix)）"
+        case NSURLErrorCancelled:
+            return "连接校验被取消（URLError \(nsErr.code)\(suffix)）"
+        default:
+            return "网络连接失败，请稍后重试（URLError \(nsErr.code)\(suffix)）"
         }
     }
 
@@ -104,6 +135,8 @@ final class AccountTransport: NSObject, URLSessionDelegate {
 
     private let baseURLProvider: () -> URL
     private var anchorCertificates: [SecCertificate] = []
+    private let diagnosticLock = NSLock()
+    private var lastTrustDiagnostic: String?
     private lazy var session: URLSession = {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.timeoutIntervalForRequest = 30
@@ -115,11 +148,43 @@ final class AccountTransport: NSObject, URLSessionDelegate {
 
     init(baseURLProvider: @escaping () -> URL = {
         let raw = ServerConfig.shared.baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        return URL(string: raw) ?? AccountTransport.defaultBaseURL
+        guard let parsed = URL(string: raw),
+              let scheme = parsed.scheme?.lowercased(),
+              let host = parsed.host,
+              !host.isEmpty else {
+            return AccountTransport.defaultBaseURL
+        }
+        #if DEBUG
+        if scheme == "http" || scheme == "https" {
+            return parsed
+        }
+        return AccountTransport.defaultBaseURL
+        #else
+        // Release 构建严格防旧 UserDefaults 脏串覆盖，仅允许 pinnedHost HTTPS。
+        if scheme == "https", host == AccountTransport.pinnedHost {
+            return parsed
+        }
+        return AccountTransport.defaultBaseURL
+        #endif
     }) {
         self.baseURLProvider = baseURLProvider
         super.init()
         self.anchorCertificates = Self.loadAnchorCertificates()
+    }
+
+    // MARK: - 脱敏诊断
+
+    private func setTrustDiagnostic(_ value: String?) {
+        diagnosticLock.lock()
+        lastTrustDiagnostic = value
+        diagnosticLock.unlock()
+    }
+
+    private func currentTrustDiagnostic() -> String? {
+        diagnosticLock.lock()
+        let value = lastTrustDiagnostic
+        diagnosticLock.unlock()
+        return value
     }
 
     // MARK: - 证书
@@ -129,9 +194,10 @@ final class AccountTransport: NSObject, URLSessionDelegate {
               let pem = try? String(contentsOf: url, encoding: .utf8) else { return [] }
         let b64 = pem
             .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty && !$0.hasPrefix("-----") }
             .joined()
-        guard let der = Data(base64Encoded: b64) else { return [] }
+        guard let der = Data(base64Encoded: b64, options: .ignoreUnknownCharacters) else { return [] }
         return [der].compactMap { SecCertificateCreateWithData(nil, $0 as CFData) }
     }
 
@@ -139,18 +205,32 @@ final class AccountTransport: NSObject, URLSessionDelegate {
                     didReceive challenge: URLAuthenticationChallenge,
                     completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
         guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-              let trust = challenge.protectionSpace.serverTrust,
-              challenge.protectionSpace.host == Self.pinnedHost,
-              !anchorCertificates.isEmpty else {
+              let trust = challenge.protectionSpace.serverTrust else {
             completionHandler(.performDefaultHandling, nil)
             return
         }
+        guard challenge.protectionSpace.host == Self.pinnedHost else {
+            setTrustDiagnostic("host_mismatch")
+            completionHandler(.performDefaultHandling, nil)
+            return
+        }
+        guard !anchorCertificates.isEmpty else {
+            setTrustDiagnostic("anchors=0")
+            completionHandler(.performDefaultHandling, nil)
+            return
+        }
+        let policy = SecPolicyCreateSSL(true, Self.pinnedHost as CFString)
+        SecTrustSetPolicies(trust, policy)
         SecTrustSetAnchorCertificates(trust, anchorCertificates as CFArray)
-        SecTrustSetAnchorCertificatesOnly(trust, false)   // 仍允许系统锚点
+        SecTrustSetAnchorCertificatesOnly(trust, true)
         var error: CFError?
         if SecTrustEvaluateWithError(trust, &error) {
+            setTrustDiagnostic("ok(chain=\(SecTrustGetCertificateCount(trust)))")
             completionHandler(.useCredential, URLCredential(trust: trust))
         } else {
+            let osStatus = (error as NSError?)?.code ?? -1
+            let chain = SecTrustGetCertificateCount(trust)
+            setTrustDiagnostic("trust_err=\(osStatus),chain=\(chain),anchors=\(anchorCertificates.count)")
             completionHandler(.cancelAuthenticationChallenge, nil)
         }
     }
@@ -216,14 +296,15 @@ final class AccountTransport: NSObject, URLSessionDelegate {
         for (k, v) in extraHeaders { req.setValue(v, forHTTPHeaderField: k) }
         req.httpBody = body
 
+        setTrustDiagnostic(nil)
         let data: Data
         let response: URLResponse
         do {
             (data, response) = try await session.data(for: req)
         } catch {
-            throw AccountAPIError.network(error)
+            throw AccountAPIError.network(error, detail: currentTrustDiagnostic())
         }
-        guard let http = response as? HTTPURLResponse else { throw AccountAPIError.network(URLError(.badServerResponse)) }
+        guard let http = response as? HTTPURLResponse else { throw AccountAPIError.network(URLError(.badServerResponse), detail: currentTrustDiagnostic()) }
 
         if (200..<300).contains(http.statusCode) { return data }
         let code = (try? JSONDecoder().decode(ErrorEnvelope.self, from: data))?.error
