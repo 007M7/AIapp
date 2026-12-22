@@ -34,19 +34,24 @@ struct AimeuMeetMeuView: View {
                     }
                     .frame(maxWidth: metrics.splitContainerWidth)
                     .padding(.horizontal, metrics.horizontalPadding)
-                } else {
-                    VStack(spacing: showCard ? metrics.scaled(14) : metrics.scaled(20)) {
-                        Spacer(minLength: showCard ? 8 : 24)
-
-                        meuHeroStage(metrics: metrics, compact: showCard)
-
-                        if showCard {
+                } else if showCard {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(spacing: metrics.scaled(14)) {
+                            meuHeroStage(metrics: metrics, compact: true)
                             brandChatCard(metrics: metrics)
                                 .frame(maxWidth: min(proxy.size.width - 36, metrics.scaled(430)))
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
-                        } else {
-                            Spacer(minLength: 40)
                         }
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, metrics.horizontalPadding)
+                        .padding(.top, metrics.scaled(12))
+                        .padding(.bottom, metrics.scaled(20))
+                    }
+                } else {
+                    VStack(spacing: metrics.scaled(20)) {
+                        Spacer(minLength: 24)
+                        meuHeroStage(metrics: metrics, compact: false)
+                        Spacer(minLength: 40)
                     }
                     .padding(.horizontal, metrics.horizontalPadding)
                     .padding(.bottom, metrics.scaled(18))
@@ -428,7 +433,7 @@ struct AimeuProfileSetupView: View {
             let ageOk = await session.submitAge(band)
             guard ageOk else { return }
             let defaultHer = "meu"  // meu-first: the companion introduced in onboarding is meu, never Xiaojing
-            let profileOk = await session.submitProfile(userName: trimmed, herName: defaultHer)
+            let profileOk = await session.submitProfile(userName: trimmed, herName: defaultHer, characterId: AimeuCharacterID.meu)
             if profileOk {
                 onCompleted(trimmed, band)
             }

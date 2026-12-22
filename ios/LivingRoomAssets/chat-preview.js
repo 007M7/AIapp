@@ -192,7 +192,7 @@ function renderTray(){
     tray.innerHTML=list.map(s=>{
       const idx=stickerIndex(s.sticker_id);
       const lbl=escapeText(s.label||s.sticker_id);
-      const body=idx!=null?sticker(idx):'<span class="stickerArt stickerFallback"><span class="text">'+lbl+'</span></span>';
+      const body=idx!=null?sticker(idx):'<span class="stickerFallbackChip"><span class="text">'+lbl+'</span></span>';
       return '<button type="button" data-sticker-id="'+escapeText(s.sticker_id)+'" aria-label="'+lbl+'">'+body+'</button>';
     }).join('');
     return;

@@ -254,6 +254,7 @@ struct TalkReply: Decodable {
     let at: Double?
     let source: String?
     let characterId: String?
+    let assistantStickerId: String?
     let usage: AccountUsage?
     let byok: Bool?
     let twoHourDue: Bool?
@@ -265,6 +266,7 @@ struct TalkReply: Decodable {
         case replyText = "reply_text"
         case at, source
         case characterId = "character_id"
+        case assistantStickerId = "assistant_sticker_id"
         case usage, byok
         case twoHourDue = "two_hour_due"
         case sessionStartLabel = "session_start_label"
@@ -285,6 +287,7 @@ struct TurnDTO: Decodable, Identifiable {
     let msgType: String?
     let replyToId: String?
     let stickerId: String?
+    let assistantStickerId: String?
     let hasUserAudio: Bool?
     let hasAssistantAudio: Bool?
 
@@ -302,6 +305,7 @@ struct TurnDTO: Decodable, Identifiable {
         case msgType = "msg_type"
         case replyToId = "reply_to_id"
         case stickerId = "sticker_id"
+        case assistantStickerId = "assistant_sticker_id"
         case hasUserAudio = "has_user_audio"
         case hasAssistantAudio = "has_assistant_audio"
     }
@@ -454,24 +458,22 @@ struct AccountAPI {
 
     // MARK: 账号
 
-    func me(token: String) async throws -> AccountMe {
-        try await transport.get("/api/v1/me", token: token, as: AccountMe.self)
+    func me(token: String, characterId: String? = nil) async throws -> AccountMe {
+        let cid = (characterId ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let q: [String: String] = cid.isEmpty ? [:] : ["character_id": cid]
+        return try await transport.get("/api/v1/me", query: q, token: token, as: AccountMe.self)
     }
 
     func patchMe(token: String, userName: String?, herName: String?, characterId: String? = nil) async throws -> AccountMe {
         var body: [String: String] = [:]
         if let userName { body["user_name"] = userName }
-        if let herName { body["her_name"] = herName }
-        let cid = (characterId ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if herName != nil, !cid.isEmpty {
-            var scopedBody = body
-            scopedBody["character_id"] = cid
-            do {
-                return try await transport.patch("/api/v1/me", body: scopedBody, token: token, as: AccountMe.self)
-            } catch AccountAPIError.http(status: 400, code: _) {
-                // Transitional fallback for deployments that reject character_id on PATCH /me.
-                return try await transport.patch("/api/v1/me", body: body, token: token, as: AccountMe.self)
+        if let herName {
+            let cid = (characterId ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cid.isEmpty else {
+                throw AccountAPIError.server(code: "missing_character_id")
             }
+            body["her_name"] = herName
+            body["character_id"] = cid
         }
         return try await transport.patch("/api/v1/me", body: body, token: token, as: AccountMe.self)
     }
@@ -545,8 +547,10 @@ struct AccountAPI {
 
     // MARK: 设置
 
-    func settings(token: String) async throws -> AccountSettings {
-        try await transport.get("/api/v1/settings", token: token, as: AccountSettings.self)
+    func settings(token: String, characterId: String? = nil) async throws -> AccountSettings {
+        let cid = (characterId ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let q: [String: String] = cid.isEmpty ? [:] : ["character_id": cid]
+        return try await transport.get("/api/v1/settings", query: q, token: token, as: AccountSettings.self)
     }
 
     // MARK: 对话

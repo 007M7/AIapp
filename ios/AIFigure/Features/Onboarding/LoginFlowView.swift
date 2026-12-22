@@ -231,53 +231,99 @@ struct LoginFlowView: View {
 
     private var termsSheetView: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 18) {
-                Text(AimeuL10n.text("用户协议与隐私及信息保护条款", "Terms & Privacy Policy"))
-                    .font(AimeuTypography.title(20))
-                    .foregroundStyle(AimeuPalette.ink)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(AimeuL10n.isEnglish
+                        ? "This confirmation covers the Terms of Service, Privacy Policy and Sensitive Data terms. Personal diaries and reminders stay on this device."
+                        : Self.consolidatedConsentText)
+                        .font(AimeuTypography.body(14.5))
+                        .lineSpacing(4)
+                        .foregroundStyle(AimeuPalette.secondaryInk)
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(AimeuPalette.coastalMist))
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text(AimeuL10n.isEnglish
-                            ? "This confirmation covers the Terms of Service, Privacy Policy and Sensitive Data terms. Personal diaries and reminders stay on this device."
-                            : Self.consolidatedConsentText)
-                        if let info = displayedTerms {
-                            documentView(AimeuL10n.text("用户服务协议", "Terms of Service"), info.terms)
-                            documentView(AimeuL10n.text("隐私政策", "Privacy Policy"), info.privacy)
-                            documentView(AimeuL10n.text("敏感信息与体验优化条款", "Sensitive Data"), info.sensitive)
-                        } else if loadingTerms {
-                            ProgressView(AimeuL10n.text("正在获取条款…", "Loading terms…"))
-                        } else {
+                    if let info = displayedTerms {
+                        documentView(AimeuL10n.text("用户服务协议", "Terms of Service"), info.terms)
+                        documentView(AimeuL10n.text("隐私政策", "Privacy Policy"), info.privacy)
+                        documentView(AimeuL10n.text("敏感信息与体验优化条款", "Sensitive Data"), info.sensitive)
+                    } else if loadingTerms {
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            Text(AimeuL10n.text("正在获取最新条款…", "Loading latest terms…"))
+                                .font(AimeuTypography.footnote(14))
+                                .foregroundStyle(AimeuPalette.mutedInk)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 24)
+                    } else {
+                        VStack(spacing: 10) {
                             Text(AimeuL10n.text("暂时无法获取最新条款。", "Terms are unavailable."))
+                                .font(AimeuTypography.body(14.5))
+                                .foregroundStyle(AimeuPalette.secondaryInk)
                             Button(AimeuL10n.text("重新获取条款", "Retry")) {
                                 Task { await loadTermsIfNeeded() }
                             }
                             .buttonStyle(.bordered)
                             .disabled(submitting)
                         }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 20)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .font(AimeuTypography.body(15))
-                    .lineSpacing(4)
-                    .foregroundStyle(AimeuPalette.secondaryInk)
                 }
-
-                Button(AimeuL10n.text("我知道了", "Got it")) {
-                    showTermsSheet = false
-                }
-                .buttonStyle(AimeuPrimaryButtonStyle())
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
             }
-            .padding(24)
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 0) {
+                    Divider()
+                    Button(AimeuL10n.text("我知道了", "Got it")) {
+                        showTermsSheet = false
+                    }
+                    .buttonStyle(AimeuPrimaryButtonStyle())
+                    .padding(.horizontal, 20)
+                    .padding(.top, 12)
+                    .padding(.bottom, 12)
+                }
+                .background(.ultraThinMaterial)
+            }
+            .navigationTitle(AimeuL10n.text("用户协议与隐私条款", "Terms & Privacy"))
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 
     private func documentView(_ name: String, _ document: ConsentMetadata.Document) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(name + " · " + document.version).font(.headline)
-            if let text = document.text, !text.isEmpty { Text(text) }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
+                Text(name)
+                    .font(AimeuTypography.headline(15.5))
+                    .foregroundStyle(AimeuPalette.ink)
+                Spacer(minLength: 4)
+                Text(document.version)
+                    .font(AimeuTypography.caption(11.5).monospacedDigit())
+                    .foregroundStyle(AimeuPalette.brandBlue)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(AimeuPalette.coastalMist))
+            }
+            if let text = document.text, !text.isEmpty {
+                Text(text)
+                    .font(AimeuTypography.body(14))
+                    .lineSpacing(4)
+                    .foregroundStyle(AimeuPalette.secondaryInk)
+            } else {
+                Text(AimeuL10n.text("当前为内测版本摘要确认，完整条款正文将在正式版（Gate 4）前随包内置。", "Beta summary confirmation. Full legal text will be bundled before Gate 4 release."))
+                    .font(AimeuTypography.caption(12.5))
+                    .lineSpacing(3)
+                    .foregroundStyle(AimeuPalette.mutedInk)
+            }
         }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(AimeuPalette.subtleStroke, lineWidth: 1))
     }
 
     // MARK: - Actions

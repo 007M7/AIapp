@@ -126,8 +126,12 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .mine .cite{background:#ffffff28;color:#fff}
 .stickerArt{width:var(--art-size);aspect-ratio:var(--sprite-ratio);height:auto;flex:none;display:block;position:relative;pointer-events:none;filter:drop-shadow(0 2px 3px #19335610)}
 .stickerArt i{position:absolute;inset:0;width:100%;height:100%;background-repeat:no-repeat;background-size:var(--sheet-size) auto;background-position:var(--sheet-at)}
-.stickerArt .expression{background-image:url(assets/meu-expressions.png);filter:url("#alpha-key")}
+.stickerArt .expression{background-image:url(assets/meu-expressions.png)}
 .stickerArt .bread{background-image:url(assets/meu-croissant.png)}
+.bubble.stickerFallback{min-height:38px;padding:8px 14px;border-radius:18px;color:var(--blue);font-size:14px;font-weight:500;background:#eef4fc}
+.mine .bubble.stickerFallback{color:#fff;background:var(--own)}
+.stickerFallbackChip{display:inline-flex;align-items:center;justify-content:center;max-width:100%;padding:6px 8px;border-radius:12px;background:#eef4fc;color:var(--blue);font-size:12px;line-height:1.25}
+.stickerFallbackChip .text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .entry.arrived .content{animation:rise .23s var(--ease)}
 .entry.highlight .bubble,.entry.highlight .stickerArt{animation:locate 1.8s ease-out}
 .delivery{font-size:12px;min-height:16px;padding:0 5px;display:flex;align-items:center;gap:3px;color:#576a80}

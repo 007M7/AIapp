@@ -224,15 +224,18 @@ final class AimeuSessionBridge {
                     _ = try await AuthSessionStore.shared.authorizedRequest { token in
                         try await api.patchMe(token: token, userName: userName, herName: nil)
                     }
-                    try? await AuthSessionStore.shared.loadMe()
                 }
+                try? await AuthSessionStore.shared.loadMe()
                 return BridgeActionResult(ok: true)
             }
+            let targetChar = cid.isEmpty ? AuthSessionStore.shared.activeCharacterId : cid
             _ = try await AuthSessionStore.shared.authorizedRequest { token in
-                try await api.patchMe(token: token, userName: userName, herName: herName, characterId: cid.isEmpty ? nil : cid)
+                try await api.patchMe(token: token,
+                                        userName: userName,
+                                        herName: herName,
+                                        characterId: herName != nil ? targetChar : nil)
             }
             if !cleanHer.isEmpty {
-                let targetChar = cid.isEmpty ? AuthSessionStore.shared.activeCharacterId : cid
                 AuthSessionStore.shared.setCharacterDisplayName(cleanHer, for: targetChar)
             }
             try? await AuthSessionStore.shared.loadMe()

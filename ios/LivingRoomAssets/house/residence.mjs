@@ -9,7 +9,7 @@ import {mountDiaryCards} from '../room-v2/house-cards.mjs'
 import {createRoleDiary} from '../core/diary-day-adapter.mjs'
 import {attachEdgeSwipeBack} from '../core/edge-swipe-back.mjs'
 import '../dock.js?v=20261222p'
-import '../chat-preview.js?v=20261223a'
+import '../chat-preview.js?v=20261223b'
 
 const $=key=>document.querySelector(key)
 const stage=$('.stage'),plane=$('#stage-plane'),picker=$('.space-picker')

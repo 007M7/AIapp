@@ -196,5 +196,29 @@ final class AccountTransport {
         do { _ = try await api.deleteHistory(token: token, all: true, characterId: "meu", scope: "all"); fatalError("invalid delete scope accepted") }
         catch AccountAPIError.server(code: "delete_scope_unsupported") {}
         print("PASS v2.3.0: devices rename/pairing/nulls, stickers, pure-sticker talk, history whitelist, delete app_phone")
+
+        // Item 6: explicit character_id required whenever patching her_name; GET /me accepts character_id
+        wire.response = #"{"account_id":"a1","needs_age":false,"needs_profile":false,"her_name":"meu","user_name":"用户"}"#
+        _ = try await api.me(token: token, characterId: "meu")
+        precondition(wire.path == "/api/v1/me" && wire.query == ["character_id": "meu"])
+        _ = try await api.patchMe(token: token, userName: "用户", herName: "meu", characterId: "meu")
+        precondition(wire.path == "/api/v1/me" && wire.payload["character_id"] as? String == "meu" && wire.payload["her_name"] as? String == "meu")
+        do {
+            _ = try await api.patchMe(token: token, userName: "用户", herName: "meu", characterId: nil)
+            fatalError("her_name patch without character_id accepted")
+        } catch AccountAPIError.server(code: "missing_character_id") {}
+
+        // Item 7: optional assistant_sticker_id decodes cleanly on TalkReply and TurnDTO (present & omitted/null)
+        wire.response = #"{"turn_id":"t_ast1","reply_text":"好呀","assistant_sticker_id":"meu-laugh"}"#
+        let astReply = try await api.talk(token: token, text: "hi", idem: "i-ast1", characterId: "meu")
+        precondition(astReply.assistantStickerId == "meu-laugh")
+        wire.response = #"{"turn_id":"t_ast2","reply_text":"嗯嗯","assistant_sticker_id":null}"#
+        let astNull = try await api.talk(token: token, text: "hi", idem: "i-ast2", characterId: "meu")
+        precondition(astNull.assistantStickerId == nil)
+        wire.response = #"{"turns":[{"turn_id":"t_ast1","at":100,"user_text":"hi","assistant_text":"好呀","source":"app_text","character_id":"meu","assistant_sticker_id":"meu-laugh"},{"turn_id":"t_ast2","at":101,"user_text":"hi","assistant_text":"嗯嗯","source":"app_text","character_id":"meu"}],"next_cursor":null}"#
+        let astHist = try await api.history(token: token, cursor: nil, characterId: "meu")
+        precondition(astHist.turns?[0].assistantStickerId == "meu-laugh")
+        precondition(astHist.turns?[1].assistantStickerId == nil)
+        print("PASS b10: explicit character_id on her_name, optional assistant_sticker_id decode")
     }
 }

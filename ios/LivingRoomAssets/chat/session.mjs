@@ -84,11 +84,12 @@ export function createSession(scope,{post,active,changed,notice,clock=Date.now,t
     group.state='done';
     confirmed.set(turnId,{items:batch.messages,received});
     mark(batch,{...res,turnId});
+    const assistantStickerRaw=(typeof res.assistantStickerId==='string'&&res.assistantStickerId.trim())?res.assistantStickerId.trim():((typeof res.assistant_sticker_id==='string'&&res.assistant_sticker_id.trim())?res.assistant_sticker_id.trim():'');
     const prior=history.get(turnId);
     history.set(turnId,{turn_id:turnId,character_id:characterId,source:'app_text',
       user_text:group.body.text,at:res.at||received/1000,assistant_text:res.replyText||'',
-      assistant_sticker_id:res.stickerId||null,assistant_reply_to_id:res.replyToId||null,...prior});
-    const stickerId=res.stickerId||batch.stickerId;
+      assistant_sticker_id:assistantStickerRaw||null,assistant_reply_to_id:res.replyToId||null,...prior});
+    const stickerId=assistantStickerRaw||res.stickerId||batch.stickerId;
     if(stickerId)engine.noteStickerExchange({characterId,stickerId,actionId:'greet'});
     for(const idem of batch.idems)if(idem!==batch.primaryIdem)batches.delete(idem);
     batches.delete(batch.primaryIdem);

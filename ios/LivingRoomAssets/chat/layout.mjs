@@ -7,9 +7,8 @@ export function mountChat(stage) {
   host.setAttribute('aria-modal','true');
   host.setAttribute('aria-label','聊天');
   const root=host.attachShadow({mode:'open'});
-  const css=new URL('./air.css?v=20261223a',import.meta.url).href;
+  const css=new URL('./air.css?v=20261223b',import.meta.url).href;
   root.innerHTML=`<link rel="stylesheet" href="${css}">
-  <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="width:0;height:0;position:absolute" focusable="false"><defs><filter id="alpha-key" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="linear" slope="1.52" intercept="-.52"/></feComponentTransfer></filter></defs></svg>
 <main class="device" id="chat" aria-label="聊天">
         <div class="wall" aria-hidden="true"></div>
         <div class="surface">

@@ -109,6 +109,7 @@ enum AccountAPIError: Error, LocalizedError {
         case "bad_day": return "日期格式不正确"
         case "bad_revision": return "日记版本参数不正确"
         case "bad_character": return "角色标识不正确"
+        case "missing_character_id": return "缺少角色标识，请重试"
         case "bad_sticker": return "表情标识不可用"
         case "bad_reply": return "引用消息标识不正确"
         case "bad_text": return "请输入消息内容或选择表情"

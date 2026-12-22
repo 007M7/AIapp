@@ -208,6 +208,12 @@ final class AuthSessionStore: ObservableObject {
         }
         applyDeviceList(updated)
         setFigureDisplayName(cleanName, for: deviceId)
+        if let renamed = updated.first(where: { $0.deviceId == deviceId }) {
+            let resolvedChar = AimeuCharacterRegistry.resolvedCharacterId(for: renamed) ?? AimeuCharacterID.xiaojing
+            if resolvedChar == AimeuCharacterID.xiaojing || activeFigure?.deviceId == deviceId {
+                setCharacterDisplayName(cleanName, for: resolvedChar)
+            }
+        }
     }
 
     func startPairing() async throws -> PairingCodeResponse {
@@ -358,7 +364,7 @@ final class AuthSessionStore: ObservableObject {
     }
 
     func loadMe() async throws {
-        let sheet = try await authorized { try await api.me(token: $0) }
+        let sheet = try await authorized { try await api.me(token: $0, characterId: activeCharacterId) }
         if me != nil, me?.accountId != sheet.accountId {
             deviceRequest = nil
             devices = []
@@ -501,11 +507,14 @@ final class AuthSessionStore: ObservableObject {
         }
     }
 
-    func submitProfile(userName: String, herName: String) async -> Bool {
-        await perform {
+    func submitProfile(userName: String, herName: String, characterId: String = AimeuCharacterID.meu) async -> Bool {
+        let cid = characterId.trimmingCharacters(in: .whitespacesAndNewlines)
+        let targetChar = cid.isEmpty ? AimeuCharacterID.meu : cid
+        return await perform {
             let sheet = try await self.authorized { token in
-                try await self.api.patchMe(token: token, userName: userName, herName: herName)
+                try await self.api.patchMe(token: token, userName: userName, herName: herName, characterId: targetChar)
             }
+            self.setCharacterDisplayName(herName, for: targetChar)
             self.me = sheet
             if !self.needsConsent, !sheet.needsAge, !sheet.needsProfile { self.phase = .ready }
         }

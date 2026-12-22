@@ -195,6 +195,7 @@ import CryptoKit
         if let cid = turn.characterId { dict["character_id"] = cid }
         if let replyTo = turn.replyToId, !replyTo.isEmpty { dict["reply_to_id"] = replyTo }
         if let sticker = turn.stickerId, !sticker.isEmpty { dict["sticker_id"] = sticker }
+        if let astSticker = turn.assistantStickerId, !astSticker.isEmpty { dict["assistant_sticker_id"] = astSticker }
         return dict
     }
 
@@ -719,6 +720,10 @@ import CryptoKit
                     ]
                     if let at = reply.at { extra["at"] = at }
                     if let byok = reply.byok { extra["byok"] = byok }
+                    if let astSticker = reply.assistantStickerId?.trimmingCharacters(in: .whitespacesAndNewlines), !astSticker.isEmpty {
+                        extra["assistantStickerId"] = astSticker
+                        extra["assistant_sticker_id"] = astSticker
+                    }
                     pushActionResult(fn: "receiveChatSendResult", reqId: idem, action: "talk", ok: true, extra: extra)
                     await refreshAccountHistory()
                 } catch {
